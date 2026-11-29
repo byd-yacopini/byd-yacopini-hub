@@ -631,3 +631,31 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
   if (document.body) ponerBoton()
   else document.addEventListener('DOMContentLoaded', ponerBoton)
 })()
+
+// Firma de autoría: N•Manag · Nicolás Manna. Una línea discreta al pie de cada pantalla.
+// No sale en las impresiones ni dentro de marcos (iframes), para no ensuciar comprobantes ni PDF.
+;(function () {
+  if (window.top !== window.self) return
+  function ponerFirma() {
+    if (!document.body || document.getElementById('bydFirma')) return
+    var estilo = document.createElement('style')
+    estilo.textContent =
+      '#bydFirma{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;' +
+      'margin:28px auto 76px;padding:0 16px;max-width:680px;text-align:center;color:inherit;opacity:.55;' +
+      'font:500 10.5px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.02em}' +
+      '#bydFirma b{font:700 11px "Space Grotesk",system-ui,sans-serif;letter-spacing:.01em}' +
+      '#bydFirma i{font-style:normal;color:#E0283A}' +
+      '@media print{#bydFirma{display:none!important}}'
+    document.head.appendChild(estilo)
+    var f = document.createElement('div')
+    f.id = 'bydFirma'
+    f.innerHTML =
+      '<svg viewBox="0 0 120 120" width="16" height="16" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#111111"/>' +
+      '<g fill="#FFFFFF"><rect x="28" y="34" width="13" height="56"/><polygon points="28,34 41,34 85,90 72,90"/></g>' +
+      '<g fill="#E0283A"><rect x="72" y="44" width="13" height="46"/><polygon points="66,46 78.5,28 91,46"/></g></svg>' +
+      '<span><b>N<i>•</i>Manag</b> · Creado por Nicolás Manna · © 2026 Todos los derechos reservados</span>'
+    document.body.appendChild(f)
+  }
+  if (document.body) ponerFirma()
+  else document.addEventListener('DOMContentLoaded', ponerFirma)
+})()
