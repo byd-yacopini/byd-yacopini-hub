@@ -243,6 +243,12 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
       soloFotos()
       return
     }
+    if (acceso.tipo === 'jefe') {
+      if (!/\/panel_jefe\.html$/.test(ruta)) return
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sumarAlJefe)
+      else sumarAlJefe()
+      return
+    }
     if (acceso.tipo !== 'vendedor') return
     if (/\/lista_precios\.html$/.test(ruta)) {
       document.documentElement.style.visibility = 'hidden'
@@ -265,9 +271,69 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
   // Lo que el vendedor tenía en el inicio y el panel no trae. La página es de
   // Nicolás y la regenera el sync: se agrega desde acá.
   var RAYO = '<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
+
+  // Lucía, 02/12: "Cronograma laboral" para vendedores y jefes. Es la app de
+  // turnos del equipo (gestion-de-turnos-byd, de Gonzalo Sotomayor), que ya
+  // muestra a cada uno sólo lo suyo: se entra con el Gmail cargado en la ficha
+  // de esa app. Se abre aparte y no dentro del hub porque el ingreso con
+  // Google no anda bien adentro de otra página, sobre todo en iPhone.
+  var CRONOGRAMA_URL = 'https://gestion-de-turnos-byd.web.app/'
+  var CALENDARIO = '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" stroke="#fff" stroke-width="2"/>' +
+    '<path d="M3.5 10h17M8 3v4M16 3v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M8 14h2M14 14h2M8 17h2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
+  function abrirAparte(url) {
+    var w = window.open(url, '_blank')
+    if (w) { try { w.opener = null } catch (e) {} }
+    else location.href = url // si el navegador frena la pestaña nueva
+  }
+  // La vista que se está mostrando (Tablero o Herramientas). El panel la
+  // restaura al cargar sin pasar por el desplegable, así que la última que se
+  // eligió no alcanza: el cronograma se abre aparte y la página queda a la vista.
+  function vistaMostrada(sel) {
+    var activa = document.querySelector('.mainview.active')
+    var v = activa ? activa.id.replace(/^view-/, '') : ''
+    return v && sel.querySelector('option[value="' + v + '"]') ? v : ''
+  }
+  // Primera tarjeta de Herramientas, para que se vea sin buscarla.
+  function tarjetaCronograma() {
+    var lista = document.getElementById('view-herramientas')
+    var molde = lista && lista.querySelector('a.card')
+    if (!molde || lista.querySelector('a.card[href="' + CRONOGRAMA_URL + '"]')) return
+    var a = molde.cloneNode(true)
+    a.setAttribute('href', CRONOGRAMA_URL)
+    a.setAttribute('target', '_blank')
+    a.setAttribute('rel', 'noopener')
+    a.querySelector('.t').textContent = 'Cronograma laboral'
+    a.querySelector('.d').textContent = 'Tus horarios de trabajo. Entrás con el Gmail de tu ficha'
+    var icono = a.querySelector('.icon')
+    icono.className = 'icon'
+    icono.style.background = 'linear-gradient(135deg,#E8590C,#A93F06)'
+    icono.innerHTML = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' + CALENDARIO + '</svg>'
+    molde.parentNode.insertBefore(a, molde)
+  }
+  // El panel del jefe también es de Nicolás: en su desplegable y en sus
+  // Herramientas sólo se suma el cronograma.
+  function sumarAlJefe() {
+    var sel = document.getElementById('mainViewSelect')
+    if (sel && !sel.querySelector('option[value="cronograma"]')) {
+      var o = document.createElement('option')
+      o.value = 'cronograma'
+      o.textContent = 'Cronograma laboral'
+      sel.appendChild(o)
+      var ultima = sel.value
+      sel.addEventListener('change', function (e) {
+        if (sel.value !== 'cronograma') { ultima = sel.value; return }
+        e.stopImmediatePropagation()
+        sel.value = vistaMostrada(sel) || ultima
+        abrirAparte(CRONOGRAMA_URL)
+      }, true)
+    }
+    tarjetaCronograma()
+  }
+
   function sumarAlPanel() {
-    var destinos = { calidad: './calidad.html', cargas: './portal/#/cargas', accesorios: './portal/#/accesorios', fotos: FOTOS_URL }
-    var nombres = { calidad: 'Mi Calidad', cargas: 'Cargas', accesorios: 'Accesorios', fotos: 'Fotos de modelos' }
+    var destinos = { cronograma: CRONOGRAMA_URL, calidad: './calidad.html', cargas: './portal/#/cargas', accesorios: './portal/#/accesorios', fotos: FOTOS_URL }
+    var nombres = { cronograma: 'Cronograma laboral', calidad: 'Mi Calidad', cargas: 'Cargas', accesorios: 'Accesorios', fotos: 'Fotos de modelos' }
     var sel = document.getElementById('mainViewSelect')
     if (sel) {
       Object.keys(destinos).forEach(function (valor) {
@@ -282,10 +348,12 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
         e.stopImmediatePropagation()
         var destino = destinos[sel.value]
         // Si vuelve atrás, que no quede elegido algo que no se está mostrando.
-        sel.value = ultima
-        location.href = destino
+        sel.value = vistaMostrada(sel) || ultima
+        if (destino === CRONOGRAMA_URL) abrirAparte(destino)
+        else location.href = destino
       }, true)
     }
+    tarjetaCronograma()
     var molde = document.querySelector('#view-herramientas a.card[href="./calidad.html"]')
     if (!molde) return
     var sumar = function (href, titulo, detalle, color, dibujo) {
