@@ -334,7 +334,10 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
   // Se los reconoce por una huella de las palabras del nombre (nombre y
   // apellido en cualquier orden), para no dejar los nombres escritos en este
   // archivo, que es público. La clave de gerencia sin cuenta es la de Nicolás.
-  var CRONOGRAMA_INICIO = [['1c4zhgw', '2vwe3s'], ['2vpdp3', 'ctili1']]
+  // A Lucía se la reconoce sólo por el nombre: su cuenta no trae el apellido
+  // (captura del 03/12). Como esto mira sólo gerencia y administración, una
+  // vendedora que se llame igual no entra.
+  var CRONOGRAMA_INICIO = [['1c4zhgw', '2vwe3s'], ['2vpdp3']]
   function huella(palabra) {
     var x = 5381
     for (var i = 0; i < palabra.length; i++) x = ((x * 33) ^ palabra.charCodeAt(i)) >>> 0
