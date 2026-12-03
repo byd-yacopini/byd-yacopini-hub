@@ -189,6 +189,14 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
         if (acceso.tipo === 'jefe') sessionStorage.setItem('bydJefeOk', '1')
       }
     } catch (e) {}
+    // Al abrir la app de cero, el inicio reconoce la cuenta (o la clave)
+    // después de que corrió este archivo, y se queda en la misma página: el
+    // cronograma se suma acá. Al vendedor y al jefe no les hace falta: los
+    // manda a su panel, que vuelve a cargar todo.
+    if (veCronogramaEnInicio(acceso) && /\/(index\.html)?$/.test(ruta)) {
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sumarAlInicio)
+      else sumarAlInicio()
+    }
   }
   // Siempre al inicio, la página de Nicolás: desde el 29/10 (Lucía) no se
   // vuelve a la página que se había abierto.
