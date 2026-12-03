@@ -249,6 +249,12 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
       else sumarAlJefe()
       return
     }
+    if (veCronogramaEnInicio(acceso)) {
+      if (!/\/(index\.html)?$/.test(ruta)) return
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sumarAlInicio)
+      else sumarAlInicio()
+      return
+    }
     if (acceso.tipo !== 'vendedor') return
     if (/\/lista_precios\.html$/.test(ruta)) {
       document.documentElement.style.visibility = 'hidden'
@@ -295,16 +301,21 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
     return v && sel.querySelector('option[value="' + v + '"]') ? v : ''
   }
   // Primera tarjeta de Herramientas, para que se vea sin buscarla.
-  function tarjetaCronograma() {
+  function tarjetaCronograma(detalle) {
     var lista = document.getElementById('view-herramientas')
     var molde = lista && lista.querySelector('a.card')
     if (!molde || lista.querySelector('a.card[href="' + CRONOGRAMA_URL + '"]')) return
     var a = molde.cloneNode(true)
+    // El molde puede traer cosas suyas: en el inicio es la Lista de Precios,
+    // con su "Actualizado: …" (id preciosUpdated). Si la copia lo conserva,
+    // el código de Nicolás pone la fecha en el cronograma, que queda primero.
+    a.removeAttribute('id')
+    Array.prototype.forEach.call(a.querySelectorAll('[id], .u'), function (n) { n.parentNode.removeChild(n) })
     a.setAttribute('href', CRONOGRAMA_URL)
     a.setAttribute('target', '_blank')
     a.setAttribute('rel', 'noopener')
     a.querySelector('.t').textContent = 'Cronograma laboral'
-    a.querySelector('.d').textContent = 'Tus horarios de trabajo. Entrás con el Gmail de tu ficha'
+    a.querySelector('.d').textContent = detalle || 'Tus horarios de trabajo. Entrás con el Gmail de tu ficha'
     var icono = a.querySelector('.icon')
     icono.className = 'icon'
     icono.style.background = 'linear-gradient(135deg,#E8590C,#A93F06)'
@@ -313,7 +324,36 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
   }
   // El panel del jefe también es de Nicolás: en su desplegable y en sus
   // Herramientas sólo se suma el cronograma.
-  function sumarAlJefe() {
+  function sumarAlJefe() { sumarCronograma() }
+
+  // Lucía, 03/12: Nicolás y Lucía también llegan al cronograma, desde el
+  // inicio, y ahí ven el de todo el equipo. Eso último no se decide acá: lo da
+  // el dueño de la app de turnos (turnos.byd.mza@gmail.com), en su pestaña
+  // Usuarios, cargando el Gmail de cada uno con el nivel "Lector completo".
+  // Acá sólo se suma el acceso, y sólo para ellos dos.
+  // Se los reconoce por una huella de las palabras del nombre (nombre y
+  // apellido en cualquier orden), para no dejar los nombres escritos en este
+  // archivo, que es público. La clave de gerencia sin cuenta es la de Nicolás.
+  var CRONOGRAMA_INICIO = [['1c4zhgw', '2vwe3s'], ['2vpdp3', 'ctili1']]
+  function huella(palabra) {
+    var x = 5381
+    for (var i = 0; i < palabra.length; i++) x = ((x * 33) ^ palabra.charCodeAt(i)) >>> 0
+    return x.toString(36)
+  }
+  function veCronogramaEnInicio(acceso) {
+    if (acceso.tipo !== 'gerencia' && acceso.tipo !== 'administracion') return false
+    if (acceso.clave) return true
+    var palabras = String(acceso.nombre || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase().split(/[^a-z]+/).filter(Boolean).map(huella)
+    return CRONOGRAMA_INICIO.some(function (persona) {
+      return persona.every(function (h) { return palabras.indexOf(h) >= 0 })
+    })
+  }
+  function sumarAlInicio() { sumarCronograma('Los horarios de todo el equipo. Entrás con tu Gmail') }
+
+  // El cronograma en el desplegable de arriba y primero en Herramientas. Se
+  // abre aparte: el desplegable vuelve a mostrar lo que se estaba viendo.
+  function sumarCronograma(detalle) {
     var sel = document.getElementById('mainViewSelect')
     if (sel && !sel.querySelector('option[value="cronograma"]')) {
       var o = document.createElement('option')
@@ -328,7 +368,7 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
         abrirAparte(CRONOGRAMA_URL)
       }, true)
     }
-    tarjetaCronograma()
+    tarjetaCronograma(detalle)
   }
 
   function sumarAlPanel() {
