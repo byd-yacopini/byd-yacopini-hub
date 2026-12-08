@@ -81,7 +81,45 @@
   <p class="estado-planilla" id="estadoPlanilla">Leyendo la planilla actual…</p>
   <p class="sub" style="font-size:11px;margin-top:-6px">Versión del importador: 21/10 · aviso de cambio masivo</p>
   <div id="slots"></div>
+
+  <div id="mktCaja" style="border:1px dashed #C9C9C9;border-radius:14px;padding:16px;margin-top:16px;background:#fff;color:#2A2A2A;">
+    <b style="font-size:15px;">Marketing — campañas de Meta Ads</b>
+    <p class="sub" style="margin:6px 0 10px;">Exportación del Administrador de anuncios (.csv o .xlsx). Se guarda <b>solo el último reporte</b>: cada carga reemplaza a la anterior. <a href="./marketing.html">Ver el análisis de campañas</a></p>
+    <input type="file" id="mktArchivo" accept=".csv,.xlsx,.xls">
+    <div id="mktEstado" style="font-size:13px;line-height:1.5;margin-top:10px;"></div>
+    <button type="button" id="mktGuardar" hidden style="margin-top:8px;min-height:40px;padding:0 16px;border:none;border-radius:10px;background:#1565D8;color:#fff;font-weight:700;cursor:pointer;">Guardar y reemplazar</button>
+  </div>
 </div></div>
+
+<script src="marketing_carga.js"></script>
+<script>
+(function(){
+  var M = window.bydMarketing, inp = document.getElementById('mktArchivo'), est = document.getElementById('mktEstado'), btn = document.getElementById('mktGuardar');
+  if (!M || !inp) return;
+  var rep = null;
+  function dma(i){ return i ? i.slice(8,10) + '/' + i.slice(5,7) + '/' + i.slice(0,4) : ''; }
+  inp.addEventListener('change', function(){
+    var f = inp.files && inp.files[0];
+    rep = null; btn.hidden = true; est.textContent = '';
+    if (!f) return;
+    M.parsear(f).then(function(r){
+      rep = r;
+      var s = M.resumen(r.filas);
+      est.textContent = s.campanias + ' campañas · del ' + dma(s.desde) + ' al ' + dma(s.hasta) + ' · inversión ' + Math.round(s.gasto).toLocaleString('es-AR') + ' ' + r.moneda + ' · ' + Math.round(s.leads).toLocaleString('es-AR') + ' leads. Todavía no se guardó.';
+      btn.hidden = false;
+    }).catch(function(e){ est.textContent = e.message; });
+  });
+  btn.addEventListener('click', function(){
+    if (!rep) return;
+    btn.disabled = true; est.textContent = 'Guardando…';
+    M.guardar(rep.filas, rep.archivo).then(function(){
+      est.textContent = 'Guardado. Reemplazó al reporte anterior.';
+      btn.hidden = true; inp.value = ''; rep = null;
+    }).catch(function(e){ est.textContent = 'No se pudo guardar: ' + e.message; })
+      .then(function(){ btn.disabled = false; });
+  });
+})();
+</script>
 
 <script>
 (function(){

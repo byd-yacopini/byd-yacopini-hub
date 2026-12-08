@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BYD Yacopini &middot; Marketing</title>
+<script src="tema.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="marketing_carga.js"></script>
+<style>
+  :root{ --negro:#0A0A0A; --carbon:#2A2A2A; --gris-oscuro:#4A4A4A; --gris-medio:#8C8C8C; --gris-claro:#D4D4D4; --gris-fondo:#F2F2F2; --azul:#1565D8; --verde:#1B7F4C; --ambar:#B7791F; --rojo:#C0392B; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--gris-fondo); color:var(--carbon); font-family:'Segoe UI', Arial, Helvetica, sans-serif; -webkit-text-size-adjust:100%; }
+  .app-topbar{ background:var(--negro); padding:18px 20px; }
+  .app-topbar b{ color:#fff; font-size:15px; letter-spacing:.3px; }
+  .wrap{ max-width:1180px; margin:0 auto; padding:16px; }
+  h1{ font-size:21px; font-weight:800; margin:4px 0; color:var(--negro); }
+  h2{ font-size:15px; font-weight:800; margin:0 0 10px; color:var(--negro); }
+  .sub{ font-size:12.5px; color:var(--gris-oscuro); margin:0 0 14px; line-height:1.5; }
+  .card{ background:#fff; border:1px solid var(--gris-claro); border-radius:14px; padding:14px 16px; margin-bottom:12px; }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 16px; border-radius:10px; border:1px solid var(--gris-claro); background:#fff; color:var(--carbon); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+  .btn.principal{ background:var(--azul); border-color:var(--azul); color:#fff; }
+  .btn:disabled{ opacity:.5; cursor:default; }
+  .carga{ display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .carga .info{ font-size:13px; line-height:1.55; color:var(--gris-oscuro); min-width:220px; flex:1; }
+  .carga .info b{ color:var(--negro); }
+  .aviso{ border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.5; margin-bottom:12px; }
+  .aviso.mal{ background:#FBEAEA; border:1px solid #E7B8B8; color:#8A2020; }
+  .aviso.ok{ background:#E8F5E9; border:1px solid #BFE0C3; color:#1D6B40; }
+  .aviso.previa{ background:#FFF7E6; border:1px solid #F0D48A; color:#6B4E00; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+
+  .kpis{ display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:10px; margin-bottom:12px; }
+  .kpi{ background:#fff; border:1px solid var(--gris-claro); border-radius:14px; padding:14px 16px; }
+  .kpi .n{ font-size:24px; font-weight:800; color:var(--negro); line-height:1.15; font-variant-numeric:tabular-nums; }
+  .kpi .l{ font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--gris-medio); margin-top:6px; }
+  .kpi .s{ font-size:12px; color:var(--gris-oscuro); margin-top:4px; line-height:1.45; }
+  .kpi.alerta .n{ color:var(--rojo); }
+
+  .meta-fila{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .meta-fila input{ width:130px; min-height:40px; padding:0 10px; font-family:inherit; font-size:16px; font-weight:700; border:1px solid var(--gris-claro); border-radius:10px; background:#fff; color:var(--negro); }
+
+  .decidir{ display:grid; grid-template-columns:repeat(auto-fit, minmax(290px,1fr)); gap:10px; margin-bottom:12px; }
+  .decidir .card{ margin:0; }
+  .decidir p{ font-size:12px; color:var(--gris-oscuro); margin:-4px 0 8px; line-height:1.45; }
+  .item{ display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--gris-fondo); font-size:13px; }
+  .item .nom{ min-width:0; overflow-wrap:anywhere; }
+  .item .nom small{ display:block; color:var(--gris-medio); font-size:11.5px; margin-top:2px; }
+  .item .val{ text-align:right; white-space:nowrap; font-weight:800; font-variant-numeric:tabular-nums; }
+  .item .val small{ display:block; color:var(--gris-medio); font-size:11px; font-weight:600; }
+
+  .filtros{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .filtros label{ display:flex; flex-direction:column; gap:4px; font-size:10.5px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--gris-medio); }
+  .filtros select{ min-height:38px; min-width:140px; padding:0 8px; font-family:inherit; font-size:14px; border:1px solid var(--gris-claro); border-radius:10px; background:#fff; color:var(--negro); }
+  .tabla{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  th{ text-align:right; font-size:10.5px; letter-spacing:.5px; text-transform:uppercase; color:var(--gris-medio); padding:8px; border-bottom:2px solid var(--gris-claro); white-space:nowrap; cursor:pointer; user-select:none; }
+  th.izq, td.izq{ text-align:left; }
+  td{ text-align:right; padding:9px 8px; border-bottom:1px solid var(--gris-fondo); white-space:nowrap; vertical-align:top; }
+  td.nombre{ white-space:normal; min-width:240px; max-width:340px; text-align:left; font-weight:700; color:var(--negro); }
+  td.nombre small{ display:block; font-weight:500; color:var(--gris-medio); margin-top:2px; }
+  .barra{ position:relative; height:5px; width:110px; background:var(--gris-fondo); border-radius:3px; margin:5px 0 0 auto; }
+  .barra i{ position:absolute; left:0; top:0; bottom:0; border-radius:3px; }
+  .barra u{ position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--negro); }
+  .pill{ display:inline-block; font-size:10.5px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; padding:3px 9px; border-radius:20px; white-space:nowrap; }
+  .v-eficiente{ background:#E3F5EA; color:#1D6B40; }
+  .v-meta{ background:#EEF4FF; color:#1F3F7A; }
+  .v-cara{ background:#FFF1D6; color:#8A5A00; }
+  .v-muycara, .v-sinleads{ background:#FBE3E3; color:#8A2020; }
+  .v-pocos, .v-trafico{ background:#ECECEC; color:#5C5C5C; }
+  .segmentos{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:10px; margin-bottom:12px; }
+  .segmentos .card{ margin:0; }
+  details summary{ cursor:pointer; font-weight:800; font-size:14px; }
+  details ul{ font-size:12.5px; line-height:1.6; color:var(--gris-oscuro); padding-left:18px; }
+  .vacio{ text-align:center; color:var(--gris-medio); font-size:13.5px; padding:26px 10px; }
+  [hidden]{ display:none !important; }
+</style>
+</head>
+<body>
+<div class="app-topbar"><b>BYD Yacopini &middot; Marketing</b></div>
+<div class="wrap">
+  <h1>Control de campañas</h1>
+  <p class="sub">Cuánto se invierte, cuántos leads trae cada campaña y cuánto cuesta cada uno, para decidir qué pausar y qué repetir.</p>
+
+  <div id="aviso"></div>
+
+  <div class="card carga">
+    <div class="info" id="infoReporte">Buscando el último reporte cargado…</div>
+    <label class="btn" for="archivo">Cargar reporte de Meta</label>
+    <input id="archivo" type="file" accept=".csv,.xlsx,.xls" hidden>
+  </div>
+  <div class="aviso previa" id="previa" hidden>
+    <span id="previaTxt"></span>
+    <span>
+      <button class="btn principal" id="btnGuardar" type="button">Guardar y reemplazar</button>
+      <button class="btn" id="btnDescartar" type="button">Descartar</button>
+    </span>
+  </div>
+
+  <div id="tablero" hidden>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card meta-fila">
+      <b>Costo por lead que querés pagar (meta):</b>
+      <span id="monedaMeta">ARS</span>
+      <input id="meta" type="number" min="0" step="100" inputmode="numeric">
+      <button class="btn" id="btnPromedio" type="button">Usar el promedio</button>
+      <span style="color:var(--gris-medio)">Con este número se decide qué campaña es cara.</span>
+    </div>
+
+    <div class="decidir">
+      <div class="card"><h2>Revisar o pausar</h2><p>Cuestan más que tu meta. Ordenadas por la plata que pagaste de más.</p><div id="listaCaras"></div></div>
+      <div class="card"><h2>Repetir o subir presupuesto</h2><p>Traen leads más baratos que tu meta, con volumen suficiente para creerlo.</p><div id="listaBuenas"></div></div>
+      <div class="card"><h2>Inversión sin leads</h2><p>Campañas de tráfico: traen visitas, no contactos. Decidí si esa visibilidad vale lo que cuesta.</p><div id="listaTrafico"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Todas las campañas</h2>
+      <div class="filtros">
+        <label>Estado<select id="fEstado"><option value="">Todas</option><option value="Activa">Activas</option><option value="Finalizada">Finalizadas</option></select></label>
+        <label>Zona<select id="fZona"></select></label>
+        <label>Canal<select id="fCanal"></select></label>
+        <label>Tipo<select id="fTipo"></select></label>
+      </div>
+      <div class="tabla"><table id="tabla"></table></div>
+      <p class="sub" id="pieTabla" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="segmentos">
+      <div class="card"><h2>Por zona</h2><div class="tabla" id="segZona"></div></div>
+      <div class="card"><h2>Por canal</h2><div class="tabla" id="segCanal"></div></div>
+      <div class="card"><h2>Por tipo de campaña</h2><div class="tabla" id="segTipo"></div></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Cómo se mide (definiciones)</summary>
+        <ul>
+          <li><b>Lead:</b> una conversación de WhatsApp iniciada o un formulario completado, según el reporte de Meta. No dice si el contacto era bueno ni si compró.</li>
+          <li><b>Costo por lead:</b> inversión de la campaña dividida por sus leads, sumando todos los períodos del reporte.</li>
+          <li><b>Eficiente:</b> cuesta 15% o más por debajo de la meta. <b>En la meta:</b> hasta 15% arriba o abajo. <b>Cara:</b> entre 15% y 50% arriba. <b>Muy cara:</b> más de 50% arriba.</li>
+          <li><b>Pocos datos:</b> menos de 10 leads; todavía no alcanza para juzgarla. <b>Sin leads:</b> ya gastó más que un lead de la meta y no trajo ninguno.</li>
+          <li><b>Pagado de más:</b> en las campañas caras, lo gastado menos lo que habrían costado esos mismos leads al precio de la meta.</li>
+          <li><b>Zona, canal y tipo</b> salen del nombre de la campaña (por ejemplo «BYD VD | SAN JUAN | C.POT (WP)»). Si una campaña se nombra distinto, queda «Sin zona».</li>
+          <li><b>Días activa:</b> solo si el reporte trae la columna «Inicio» de la campaña. Sin ella se muestran los meses con inversión y la fecha de fin.</li>
+          <li>Se guarda solo el <b>último reporte cargado</b>: cada carga reemplaza a la anterior.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <div class="card vacio" id="sinDatos" hidden>Todavía no hay ningún reporte cargado. Exportá las campañas desde el Administrador de anuncios de Meta (.csv) y cargalo con el botón de arriba.</div>
+</div>
+
+<script>
+(function(){
+  try { var ac = window.bydAcceso && window.bydAcceso.leer(); if (ac && ac.tipo === 'vendedor'){ location.replace('./panel_ventas.html'); return; } } catch (e) {}
+  var M = window.bydMarketing;
+  var $ = function(id){ return document.getElementById(id); };
+  var MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  var guardado = null;      // último reporte guardado en el servidor
+  var previa = null;        // archivo elegido y todavía no guardado
+  var CAMP = [], MONEDA = 'ARS', PROMEDIO = 0, ORDEN = { k:'gasto', asc:false };
+
+  function esc(s){ var d = document.createElement('div'); d.textContent = (s == null ? '' : String(s)); return d.innerHTML.replace(/"/g, '&quot;'); }
+  function entero(n){ return Math.round(n || 0).toLocaleString('es-AR'); }
+  function plata(n){ return (MONEDA === 'ARS' ? '$' : MONEDA + ' ') + entero(n); }
+  function dm(iso){ return iso ? iso.slice(8,10) + '/' + iso.slice(5,7) : ''; }
+  function dma(iso){ return iso ? dm(iso) + '/' + iso.slice(0,4) : ''; }
+  function hoyIso(){ var d = new Date(); return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2); }
+  function aviso(tipo, txt){ $('aviso').innerHTML = txt ? '<div class="aviso ' + tipo + '">' + txt + '</div>' : ''; }
+
+  // ---------- Segmentación a partir del nombre ----------
+  function zonaDe(n){
+    var s = n.toUpperCase();
+    if (/MENDOZA|\bMZA\b/.test(s)) return 'Mendoza';
+    if (/SAN JUAN/.test(s)) return 'San Juan';
+    if (/SAN LUIS/.test(s)) return 'San Luis';
+    if (/NEUQU/.test(s)) return 'Neuquén';
+    if (/SAN RAFAEL|(^|[|\s])SR([|\s]|$)/.test(s)) return 'San Rafael';
+    return 'Sin zona';
+  }
+  function tipoDe(n){
+    var s = n.toUpperCase();
+    if (/YACO ?BLACK/.test(s)) return 'Yaco Black';
+    if (/CYBER/.test(s)) return 'Cyber Week';
+    if (/LIQUIDACI/.test(s)) return 'Liquidación';
+    if (/TEST DRIVE|\bTD\b/.test(s)) return 'Test drive';
+    if (/EXHIBICI|ELECTRIC DAYS|EVENTO/.test(s)) return 'Eventos y exhibición';
+    if (/V\. ?CORP/.test(s)) return 'Ventas corporativas';
+    if (/\bTI ?7\b/.test(s)) return 'Modelo Ti7';
+    return 'Siempre activa';
+  }
+  var CANAL = { whatsapp:'WhatsApp', formulario:'Formulario', trafico:'Tráfico web', otro:'Otro' };
+  function canalPorNombre(n){
+    var s = n.toUpperCase();
+    if (/\(WP\)|WHATSAPP/.test(s)) return 'whatsapp';
+    if (/TR[ÁA]FICO|\bLPV\b/.test(s)) return 'trafico';
+    if (/FORM/.test(s)) return 'formulario';
+    return 'otro';
+  }
+
+  // ---------- Una fila por campaña, sumando todos los períodos del reporte ----------
+  function agrupar(filas){
+    var por = {};
+    filas.forEach(function(f){
+      var c = por[f.c] || (por[f.c] = { nombre:f.c, gasto:0, leads:0, visitas:0, im:0, al:0, cl:0, meses:{}, ultimo:'', estadoMeta:'', fin:'', inicio:'', canales:{}, hasta:'' });
+      c.gasto += f.g; c.im += f.im; c.al += f.al; c.cl += f.cl;
+      var k = M.claseResultado(f.i);
+      if (k === 'whatsapp' || k === 'formulario'){ c.leads += f.r; c.canales[k] = (c.canales[k] || 0) + f.r; }
+      else if (k === 'trafico'){ c.visitas += f.r; c.canales[k] = (c.canales[k] || 0) + f.r; }
+      if (f.g > 0 && f.d) c.meses[f.d.slice(0,7)] = true;
+      if ((f.h || '') >= c.ultimo){ c.ultimo = f.h || ''; c.estadoMeta = f.e; }
+      if (f.f > c.fin) c.fin = f.f;
+      if (f.ini && (!c.inicio || f.ini < c.inicio)) c.inicio = f.ini;
+      if ((f.h || '') > c.hasta) c.hasta = f.h || '';
+    });
+    return Object.keys(por).map(function(n){ return por[n]; }).filter(function(c){ return c.gasto > 0; }).map(function(c){
+      var claves = Object.keys(c.canales).sort(function(a,b){ return c.canales[b] - c.canales[a]; });
+      var canal = claves[0] || canalPorNombre(c.nombre);
+      c.canalId = canal; c.canal = CANAL[canal]; c.zona = zonaDe(c.nombre); c.tipo = tipoDe(c.nombre);
+      c.cpl = c.leads > 0 ? c.gasto / c.leads : null;
+      var terminada = /completed|inactive|archived|deleted/i.test(c.estadoMeta) || (c.fin && c.fin < hoyIso());
+      c.estado = terminada ? 'Finalizada' : (/active/i.test(c.estadoMeta) ? 'Activa' : (c.estadoMeta || 'Sin dato'));
+      var meses = Object.keys(c.meses).sort().map(function(m){ return MESES[Number(m.slice(5,7)) - 1]; }).join(' · ');
+      if (c.inicio){
+        var corte = c.fin && c.fin < c.hasta ? c.fin : c.hasta;
+        c.dias = Math.max(1, Math.round((new Date(corte) - new Date(c.inicio)) / 86400000) + 1);
+        c.actividad = c.dias + (c.dias === 1 ? ' día' : ' días');
+      } else { c.dias = null; c.actividad = meses; }
+      c.finTxt = c.fin ? (c.fin < hoyIso() ? 'terminó ' : 'termina ') + dm(c.fin) : '';
+      c.frec = c.al > 0 ? c.im / c.al : 0;
+      c.ctr = c.im > 0 ? c.cl / c.im * 100 : 0;
+      return c;
+    });
+  }
+
+  var VEREDICTO = { eficiente:'Eficiente', meta:'En la meta', cara:'Cara', muycara:'Muy cara', sinleads:'Sin leads', pocos:'Pocos datos', trafico:'Tráfico' };
+  function juzgar(c, meta){
+    if (c.canalId === 'trafico' && !c.leads) return 'trafico';
+    if (!c.leads) return c.gasto > meta ? 'sinleads' : 'pocos';
+    if (c.leads < 10) return 'pocos';
+    if (c.cpl <= meta * 0.85) return 'eficiente';
+    if (c.cpl <= meta * 1.15) return 'meta';
+    if (c.cpl <= meta * 1.5) return 'cara';
+    return 'muycara';
+  }
+
+  // ---------- Dibujo ----------
+  function metaActual(){ var v = Number($('meta').value); return v > 0 ? v : PROMEDIO; }
+
+  function opciones(id, valores){
+    var sel = $(id), antes = sel.value;
+    var lista = valores.filter(function(v, i){ return valores.indexOf(v) === i; }).sort();
+    sel.innerHTML = '<option value="">Todos</option>' + lista.map(function(v){ return '<option value="' + esc(v) + '">' + esc(v) + '</option>'; }).join('');
+    sel.value = lista.indexOf(antes) !== -1 ? antes : '';
+  }
+
+  function dibujar(rep){
+    MONEDA = rep.moneda || 'ARS';
+    CAMP = agrupar(rep.filas);
+    var conLeads = CAMP.filter(function(c){ return c.leads > 0; });
+    var g = conLeads.reduce(function(a,c){ return a + c.gasto; }, 0), l = conLeads.reduce(function(a,c){ return a + c.leads; }, 0);
+    PROMEDIO = l ? g / l : 0;
+    var guardada = 0; try { guardada = Number(localStorage.getItem('bydMktMeta')) || 0; } catch (e) {}
+    $('meta').value = Math.round(guardada || PROMEDIO);
+    $('monedaMeta').textContent = MONEDA;
+    opciones('fZona', CAMP.map(function(c){ return c.zona; }));
+    opciones('fCanal', CAMP.map(function(c){ return c.canal; }));
+    opciones('fTipo', CAMP.map(function(c){ return c.tipo; }));
+    $('tablero').hidden = false; $('sinDatos').hidden = true;
+    refrescar();
+  }
+
+  function refrescar(){
+    var meta = metaActual();
+    CAMP.forEach(function(c){ c.v = juzgar(c, meta); c.demas = (c.v === 'cara' || c.v === 'muycara' || c.v === 'sinleads') ? Math.max(0, c.gasto - c.leads * meta) : 0; });
+    var total = CAMP.reduce(function(a,c){ return a + c.gasto; }, 0);
+    var leads = CAMP.reduce(function(a,c){ return a + c.leads; }, 0);
+    var trafico = CAMP.filter(function(c){ return c.v === 'trafico'; });
+    var gt = trafico.reduce(function(a,c){ return a + c.gasto; }, 0);
+    var demas = CAMP.reduce(function(a,c){ return a + c.demas; }, 0);
+    var activas = CAMP.filter(function(c){ return c.estado === 'Activa'; }).length;
+
+    $('kpis').innerHTML = [
+      ['', plata(total), 'Inversión del reporte', CAMP.length + ' campañas con gasto · ' + activas + ' activas'],
+      ['', entero(leads), 'Leads', 'WhatsApp y formularios'],
+      ['', plata(PROMEDIO), 'Costo por lead promedio', 'Solo campañas que traen leads'],
+      ['alerta', plata(demas), 'Pagado de más', demas > 0 ? 'A tu meta eran ' + entero(demas / meta) + ' leads más' : 'Ninguna campaña supera la meta'],
+      ['', plata(gt), 'Inversión sin leads', total ? Math.round(gt / total * 100) + '% del total, en campañas de tráfico' : '']
+    ].map(function(k){ return '<div class="kpi ' + k[0] + '"><div class="n">' + k[1] + '</div><div class="l">' + k[2] + '</div><div class="s">' + k[3] + '</div></div>'; }).join('');
+
+    function item(c, valor, detalle, extra){
+      return '<div class="item"><div class="nom">' + esc(c.nombre) + '<small>' + extra + '</small></div><div class="val">' + valor + '<small>' + detalle + '</small></div></div>';
+    }
+    var caras = CAMP.filter(function(c){ return c.demas > 0; }).sort(function(a,b){ return b.demas - a.demas; });
+    $('listaCaras').innerHTML = caras.length ? caras.map(function(c){
+      return item(c, c.cpl ? plata(c.cpl) : 'sin leads', 'por lead', c.estado + ' · ' + plata(c.demas) + ' de más');
+    }).join('') : '<div class="vacio">Ninguna campaña supera tu meta.</div>';
+    var buenas = CAMP.filter(function(c){ return c.v === 'eficiente'; }).sort(function(a,b){ return a.cpl - b.cpl; });
+    $('listaBuenas').innerHTML = buenas.length ? buenas.map(function(c){
+      return item(c, plata(c.cpl), 'por lead', c.estado + ' · ' + entero(c.leads) + ' leads');
+    }).join('') : '<div class="vacio">Ninguna queda claramente por debajo de la meta.</div>';
+    $('listaTrafico').innerHTML = trafico.length ? trafico.sort(function(a,b){ return b.gasto - a.gasto; }).map(function(c){
+      return item(c, plata(c.gasto), c.visitas ? plata(c.gasto / c.visitas) + ' por visita' : '', c.estado + ' · ' + entero(c.visitas) + ' visitas');
+    }).join('') : '<div class="vacio">No hay campañas de tráfico con gasto.</div>';
+
+    dibujarTabla(); dibujarSegmentos();
+  }
+
+  function filtradas(){
+    var e = $('fEstado').value, z = $('fZona').value, ca = $('fCanal').value, t = $('fTipo').value;
+    return CAMP.filter(function(c){ return (!e || c.estado === e) && (!z || c.zona === z) && (!ca || c.canal === ca) && (!t || c.tipo === t); });
+  }
+
+  function dibujarTabla(){
+    var meta = metaActual(), lista = filtradas();
+    var max = Math.max.apply(null, [meta].concat(lista.map(function(c){ return c.cpl || 0; })));
+    var cols = [['nombre','Campaña','izq'],['v','Resultado','izq'],['gasto','Inversión'],['leads','Leads'],['cpl','Costo por lead'],['actividad','Actividad'],['frec','Frecuencia'],['ctr','Clics %']];
+    lista.sort(function(a,b){
+      var x = a[ORDEN.k], y = b[ORDEN.k];
+      if (x == null) return 1; if (y == null) return -1;
+      var r = typeof x === 'string' ? x.localeCompare(y, 'es') : x - y;
+      return ORDEN.asc ? r : -r;
+    });
+    var color = { eficiente:'var(--verde)', meta:'var(--azul)', cara:'var(--ambar)', muycara:'var(--rojo)', pocos:'var(--gris-medio)' };
+    $('tabla').innerHTML = '<thead><tr>' + cols.map(function(c){ return '<th class="' + (c[2] || '') + '" data-k="' + c[0] + '">' + c[1] + (ORDEN.k === c[0] ? (ORDEN.asc ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (lista.length ? lista.map(function(c){
+        var barra = c.cpl ? '<div class="barra"><i style="width:' + Math.round(c.cpl / max * 100) + '%;background:' + (color[c.v] || 'var(--gris-medio)') + '"></i><u style="left:' + Math.round(meta / max * 100) + '%"></u></div>' : '';
+        return '<tr><td class="nombre">' + esc(c.nombre) + '<small>' + esc(c.zona) + ' · ' + esc(c.canal) + ' · ' + esc(c.tipo) + '</small></td>' +
+          '<td class="izq"><span class="pill v-' + c.v + '">' + VEREDICTO[c.v] + '</span></td>' +
+          '<td>' + plata(c.gasto) + '</td><td>' + entero(c.leads) + '</td>' +
+          '<td>' + (c.cpl ? plata(c.cpl) : '–') + barra + '</td>' +
+          '<td>' + esc(c.actividad || '–') + '<br><small style="color:var(--gris-medio)">' + esc(c.estado) + (c.finTxt ? ' · ' + c.finTxt : '') + '</small></td>' +
+          '<td>' + (c.frec ? c.frec.toLocaleString('es-AR', { maximumFractionDigits:1 }) : '–') + '</td>' +
+          '<td>' + (c.ctr ? c.ctr.toLocaleString('es-AR', { maximumFractionDigits:1 }) + '%' : '–') + '</td></tr>';
+      }).join('') : '<tr><td colspan="8" class="vacio">Ninguna campaña coincide con esos filtros.</td></tr>') + '</tbody>';
+    var g = lista.reduce(function(a,c){ return a + c.gasto; }, 0), l = lista.reduce(function(a,c){ return a + c.leads; }, 0);
+    var gl = lista.filter(function(c){ return c.leads > 0; }).reduce(function(a,c){ return a + c.gasto; }, 0);
+    $('pieTabla').textContent = lista.length + ' campañas · inversión ' + plata(g) + ' · ' + entero(l) + ' leads' + (l ? ' · ' + plata(gl / l) + ' por lead' : '') + '. La raya negra de cada barra marca tu meta. Tocá un título para ordenar.';
+  }
+
+  function dibujarSegmentos(){
+    function tabla(clave){
+      var por = {};
+      CAMP.forEach(function(c){
+        var s = por[c[clave]] || (por[c[clave]] = { n:c[clave], g:0, gl:0, l:0 });
+        s.g += c.gasto; s.l += c.leads; if (c.leads > 0) s.gl += c.gasto;
+      });
+      var lista = Object.keys(por).map(function(k){ return por[k]; }).sort(function(a,b){ return b.g - a.g; });
+      return '<table><thead><tr><th class="izq">Segmento</th><th>Inversión</th><th>Leads</th><th>Costo por lead</th></tr></thead><tbody>' +
+        lista.map(function(s){ return '<tr><td class="izq">' + esc(s.n) + '</td><td>' + plata(s.g) + '</td><td>' + entero(s.l) + '</td><td>' + (s.l ? plata(s.gl / s.l) : '–') + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    $('segZona').innerHTML = tabla('zona'); $('segCanal').innerHTML = tabla('canal'); $('segTipo').innerHTML = tabla('tipo');
+  }
+
+  // ---------- Carga y guardado ----------
+  function describir(rep, cuando){
+    var r = M.resumen(rep.filas);
+    return '<b>' + esc(rep.archivo || 'Reporte') + '</b><br>Período ' + dma(r.desde) + ' al ' + dma(r.hasta) + ' · ' + r.campanias + ' campañas' + (cuando ? '<br>' + cuando : '');
+  }
+  function mostrarGuardado(){
+    if (!guardado){ $('infoReporte').innerHTML = 'No hay ningún reporte guardado todavía.'; $('tablero').hidden = true; $('sinDatos').hidden = false; return; }
+    var f = new Date(guardado.cargado);
+    $('infoReporte').innerHTML = describir(guardado, 'Cargado el ' + (isNaN(f) ? esc(guardado.cargado) : f.toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' })) + (guardado.usuario ? ' por ' + esc(guardado.usuario) : ''));
+    dibujar(guardado);
+  }
+  function cargarGuardado(){
+    return M.leer().then(function(j){
+      guardado = j.vacio ? null : j;
+      if (!previa) mostrarGuardado();
+    }).catch(function(e){
+      if (previa) return;
+      $('infoReporte').innerHTML = 'No se pudo leer el reporte guardado.';
+      aviso('mal', esc(e.message));
+    });
+  }
+
+  $('archivo').addEventListener('change', function(){
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    aviso('', '');
+    M.parsear(file).then(function(rep){
+      previa = rep;
+      var r = M.resumen(rep.filas);
+      $('previaTxt').innerHTML = '<b>Vista previa, todavía sin guardar:</b> ' + esc(rep.archivo) + ' · ' + r.campanias + ' campañas · ' + dma(r.desde) + ' al ' + dma(r.hasta) + '. Al guardar reemplaza al reporte anterior.';
+      $('previa').hidden = false;
+      dibujar(rep);
+    }).catch(function(e){ aviso('mal', esc(e.message)); });
+  });
+  $('btnDescartar').addEventListener('click', function(){ previa = null; $('previa').hidden = true; mostrarGuardado(); });
+  $('btnGuardar').addEventListener('click', function(){
+    var b = this;
+    if (!previa) return;
+    b.disabled = true; b.textContent = 'Guardando…';
+    M.guardar(previa.filas, previa.archivo).then(function(){
+      previa = null; $('previa').hidden = true;
+      aviso('ok', 'Reporte guardado. Reemplazó al anterior.');
+      return cargarGuardado();
+    }).catch(function(e){ aviso('mal', esc(e.message)); })
+      .then(function(){ b.disabled = false; b.textContent = 'Guardar y reemplazar'; });
+  });
+
+  $('meta').addEventListener('input', function(){ try { localStorage.setItem('bydMktMeta', this.value); } catch (e) {} refrescar(); });
+  $('btnPromedio').addEventListener('click', function(){ try { localStorage.removeItem('bydMktMeta'); } catch (e) {} $('meta').value = Math.round(PROMEDIO); refrescar(); });
+  ['fEstado','fZona','fCanal','fTipo'].forEach(function(id){ $(id).addEventListener('change', dibujarTabla); });
+  $('tabla').addEventListener('click', function(ev){
+    var th = ev.target.closest ? ev.target.closest('th') : null;
+    if (!th) return;
+    var k = th.getAttribute('data-k');
+    ORDEN = { k:k, asc: ORDEN.k === k ? !ORDEN.asc : (k === 'nombre' || k === 'cpl') };
+    dibujarTabla();
+  });
+
+  cargarGuardado();
+})();
+</script>
+</body>
+</html>
