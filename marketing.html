@@ -97,6 +97,12 @@
     .obj .reng .nom{ grid-column:1 / -1; }
     .obj .reng.titulos .nom{ display:none; }
   }
+  /* Filtro Todas / Activas / Finalizadas */
+  .segmento{ display:inline-flex; border:1px solid var(--gris-claro); border-radius:10px; overflow:hidden; margin-bottom:10px; }
+  .segmento button{ min-height:40px; padding:0 16px; border:0; border-right:1px solid var(--gris-claro); background:#fff; color:var(--carbon); font-family:inherit; font-size:13.5px; font-weight:700; cursor:pointer; }
+  .segmento button:last-child{ border-right:0; }
+  .segmento button[aria-pressed="true"]{ background:var(--azul); color:#fff; }
+  #compEstado tr.elegida td{ background:#EEF4FF; font-weight:700; }
   /* Evolución en el tiempo */
   .filtros select#tVer{ max-width:min(420px, 80vw); }
   .tendencia{ font-size:14px; line-height:1.5; margin:0 0 10px; color:var(--negro); }
@@ -168,9 +174,19 @@
       <p class="sub" id="tAyuda" style="margin:6px 0 0"></p>
     </div>
 
+    <div class="card">
+      <h2>Activas y finalizadas</h2>
+      <div class="segmento" id="segEstado" role="group" aria-label="Qué campañas mostrar">
+        <button type="button" data-e="" aria-pressed="true">Todas</button>
+        <button type="button" data-e="Activa" aria-pressed="false">Activas</button>
+        <button type="button" data-e="Finalizada" aria-pressed="false">Finalizadas</button>
+      </div>
+      <div class="tabla"><table id="compEstado"></table></div>
+    </div>
+
     <div class="decidir">
-      <div class="card"><h2>Revisar o pausar</h2><p>Cuestan más que tu meta. Ordenadas por la plata que pagaste de más.</p><div id="listaCaras"></div></div>
-      <div class="card"><h2>Repetir o subir presupuesto</h2><p>Traen leads más baratos que tu meta, con volumen suficiente para creerlo.</p><div id="listaBuenas"></div></div>
+      <div class="card"><h2 id="tCaras">Revisar o pausar</h2><p id="pCaras">Cuestan más que tu meta. Ordenadas por la plata que pagaste de más.</p><div id="listaCaras"></div></div>
+      <div class="card"><h2 id="tBuenas">Repetir o subir presupuesto</h2><p>Traen leads más baratos que tu meta, con volumen suficiente para creerlo.</p><div id="listaBuenas"></div></div>
       <div class="card"><h2>Inversión sin leads</h2><p>Campañas de tráfico: traen visitas, no contactos. Decidí si esa visibilidad vale lo que cuesta.</p><div id="listaTrafico"></div></div>
     </div>
 
@@ -362,23 +378,55 @@
       ['', plata(gt), 'Inversión sin leads', total ? Math.round(gt / total * 100) + '% del total, en campañas de tráfico' : '']
     ].map(function(k){ return '<div class="kpi ' + k[0] + '"><div class="n">' + k[1] + '</div><div class="l">' + k[2] + '</div><div class="s">' + k[3] + '</div></div>'; }).join('');
 
+    dibujarDecidir(); dibujarObjetivo(); dibujarTiempo(); dibujarTabla(); dibujarSegmentos();
+  }
+
+  // ---------- Qué hacer: se puede ver todo, solo las activas o solo las finalizadas ----------
+  var ESTADO_DECIDIR = '';
+  function dibujarDecidir(){
+    var meta = metaActual();
+    var elegidas = CAMP.filter(function(c){ return !ESTADO_DECIDIR || c.estado === ESTADO_DECIDIR; });
     function item(c, valor, detalle, extra){
       return '<div class="item"><div class="nom">' + esc(c.nombre) + '<small>' + extra + '</small></div><div class="val">' + valor + '<small>' + detalle + '</small></div></div>';
     }
-    var caras = CAMP.filter(function(c){ return c.demas > 0; }).sort(function(a,b){ return b.demas - a.demas; });
+    // Una campaña finalizada ya no se puede pausar: cambian los títulos.
+    $('tCaras').textContent = ESTADO_DECIDIR === 'Finalizada' ? 'Lo que salió caro' : 'Revisar o pausar';
+    $('tBuenas').textContent = ESTADO_DECIDIR === 'Activa' ? 'Subir presupuesto' : (ESTADO_DECIDIR === 'Finalizada' ? 'Conviene repetir' : 'Repetir o subir presupuesto');
+    var caras = elegidas.filter(function(c){ return c.demas > 0; }).sort(function(a,b){ return b.demas - a.demas; });
     $('listaCaras').innerHTML = caras.length ? caras.map(function(c){
       return item(c, c.cpl ? plata(c.cpl) : 'sin leads', 'por lead', c.estado + ' · ' + plata(c.demas) + ' de más');
     }).join('') : '<div class="vacio">Ninguna campaña supera tu meta.</div>';
-    var buenas = CAMP.filter(function(c){ return c.v === 'eficiente'; }).sort(function(a,b){ return a.cpl - b.cpl; });
+    var buenas = elegidas.filter(function(c){ return c.v === 'eficiente'; }).sort(function(a,b){ return a.cpl - b.cpl; });
     $('listaBuenas').innerHTML = buenas.length ? buenas.map(function(c){
       return item(c, plata(c.cpl), 'por lead', c.estado + ' · ' + entero(c.leads) + ' leads');
     }).join('') : '<div class="vacio">Ninguna queda claramente por debajo de la meta.</div>';
-    $('listaTrafico').innerHTML = trafico.length ? trafico.sort(function(a,b){ return b.gasto - a.gasto; }).map(function(c){
+    var trafico = elegidas.filter(function(c){ return c.v === 'trafico'; }).sort(function(a,b){ return b.gasto - a.gasto; });
+    $('listaTrafico').innerHTML = trafico.length ? trafico.map(function(c){
       return item(c, plata(c.gasto), c.visitas ? plata(c.gasto / c.visitas) + ' por visita' : '', c.estado + ' · ' + entero(c.visitas) + ' visitas');
     }).join('') : '<div class="vacio">No hay campañas de tráfico con gasto.</div>';
 
-    dibujarObjetivo(); dibujarTiempo(); dibujarTabla(); dibujarSegmentos();
+    // Comparación lado a lado, siempre visible.
+    var fila = function(titulo, estado){
+      var lista = CAMP.filter(function(c){ return c.estado === estado; });
+      var g = 0, l = 0, gl = 0, demas = 0, arriba = 0, sinLeads = 0;
+      lista.forEach(function(c){
+        g += c.gasto; l += c.leads; demas += c.demas;
+        if (c.leads > 0){ gl += c.gasto; if (c.cpl > meta) arriba++; }
+        if (c.v === 'trafico') sinLeads += c.gasto;
+      });
+      return '<tr' + (ESTADO_DECIDIR === estado ? ' class="elegida"' : '') + '><td class="izq">' + titulo + '</td><td>' + lista.length + '</td><td>' + plata(g) + '</td><td>' + entero(l) + '</td>' +
+        '<td>' + (l ? plata(gl / l) : '–') + '</td><td>' + arriba + '</td><td>' + plata(demas) + '</td><td>' + plata(sinLeads) + '</td></tr>';
+    };
+    $('compEstado').innerHTML = '<thead><tr><th class="izq">Estado</th><th>Campañas</th><th>Inversión</th><th>Leads</th><th>Costo por lead</th><th>Sobre la meta</th><th>Pagado de más</th><th>Sin leads</th></tr></thead><tbody>' +
+      fila('Activas', 'Activa') + fila('Finalizadas', 'Finalizada') + '</tbody>';
   }
+  $('segEstado').addEventListener('click', function(ev){
+    var b = ev.target.closest ? ev.target.closest('button') : null;
+    if (!b) return;
+    ESTADO_DECIDIR = b.getAttribute('data-e');
+    Array.prototype.forEach.call($('segEstado').children, function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    dibujarDecidir();
+  });
 
   // ---------- Evolución en el tiempo ----------
   function diaNum(iso){ return Math.round(Date.parse(iso + 'T00:00:00Z') / 86400000); }
