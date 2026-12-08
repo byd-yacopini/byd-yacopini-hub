@@ -70,6 +70,33 @@
   .v-pocos, .v-trafico{ background:#ECECEC; color:#5C5C5C; }
   .segmentos{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:10px; margin-bottom:12px; }
   .segmentos .card{ margin:0; }
+  /* Gráfico: campañas por encima y por debajo del objetivo (mismas escalas en las dos mitades) */
+  .obj{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px,1fr)); gap:14px; align-items:start; }
+  .obj section{ border:1px solid var(--gris-claro); border-radius:12px; padding:10px 12px; min-width:0; }
+  .obj header{ margin-bottom:8px; }
+  .obj header b{ display:block; font-size:13px; color:var(--negro); }
+  .obj header b em{ font-style:normal; margin-right:5px; }
+  .obj .arriba header em{ color:var(--rojo); }
+  .obj .abajo header em{ color:var(--verde); }
+  .obj .cifras{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
+  .obj .cifras span{ font-size:10px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; color:var(--gris-medio); }
+  .obj .cifras span strong{ display:block; font-size:14px; letter-spacing:0; color:var(--negro); font-variant-numeric:tabular-nums; }
+  .obj .reng{ display:grid; grid-template-columns:minmax(0,1fr) 132px 74px; gap:8px; align-items:center; padding:5px 0; border-top:1px solid var(--gris-fondo); font-size:11.5px; }
+  .obj .reng.titulos{ font-size:10px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; color:var(--gris-medio); }
+  .obj .nom{ overflow-wrap:anywhere; line-height:1.3; }
+  .obj .med b{ display:block; font-weight:700; color:var(--negro); font-variant-numeric:tabular-nums; margin-bottom:2px; }
+  .obj .pista{ display:block; position:relative; height:7px; }
+  .obj .pista i{ position:absolute; left:0; top:0; bottom:0; min-width:2px; border-radius:0 4px 4px 0; }
+  .obj .arriba .costo i{ background:var(--rojo); }
+  .obj .abajo .costo i{ background:var(--verde); }
+  .obj .cant i{ background:var(--azul); }
+  .obj .pista u{ position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--negro); }
+  @media (max-width:520px){
+    .obj{ grid-template-columns:1fr; }
+    .obj .reng{ grid-template-columns:1fr 1fr; }
+    .obj .reng .nom{ grid-column:1 / -1; }
+    .obj .reng.titulos .nom{ display:none; }
+  }
   details summary{ cursor:pointer; font-weight:800; font-size:14px; }
   details ul{ font-size:12.5px; line-height:1.6; color:var(--gris-oscuro); padding-left:18px; }
   .vacio{ text-align:center; color:var(--gris-medio); font-size:13.5px; padding:26px 10px; }
@@ -106,6 +133,13 @@
       <input id="meta" type="number" min="0" step="100" inputmode="numeric">
       <button class="btn" id="btnPromedio" type="button">Usar el promedio</button>
       <span style="color:var(--gris-medio)">Con este número se decide qué campaña es cara.</span>
+    </div>
+
+    <div class="card">
+      <h2>Por encima y por debajo del objetivo</h2>
+      <p class="sub">Cada campaña con su costo por lead y la cantidad que trajo. La raya negra es tu objetivo; las dos mitades usan la misma escala.</p>
+      <div class="obj" id="grafObjetivo"></div>
+      <p class="sub" id="notaObjetivo" style="margin:10px 0 0"></p>
     </div>
 
     <div class="decidir">
@@ -312,7 +346,47 @@
       return item(c, plata(c.gasto), c.visitas ? plata(c.gasto / c.visitas) + ' por visita' : '', c.estado + ' · ' + entero(c.visitas) + ' visitas');
     }).join('') : '<div class="vacio">No hay campañas de tráfico con gasto.</div>';
 
-    dibujarTabla(); dibujarSegmentos();
+    dibujarObjetivo(); dibujarTabla(); dibujarSegmentos();
+  }
+
+  // Nombre corto para el gráfico: se quitan las siglas que repiten todas las campañas.
+  function corto(c){
+    var partes = c.nombre.split('|').map(function(p){ return p.trim(); }).filter(function(p){ return p && !/^(BYD|BYD ?VD|CBO|ABO|C\.POT.*)$/i.test(p); });
+    var txt = partes.map(function(p){ return /^SR$/i.test(p) ? 'SAN RAFAEL' : p; }).join(' · ') || c.nombre;
+    return c.canalId === 'formulario' ? txt + ' · Formulario' : txt;
+  }
+
+  function dibujarObjetivo(){
+    var meta = metaActual();
+    var conLeads = CAMP.filter(function(c){ return c.leads > 0; });
+    var arriba = conLeads.filter(function(c){ return c.cpl > meta; }).sort(function(a,b){ return b.cpl - a.cpl; });
+    var abajo = conLeads.filter(function(c){ return c.cpl <= meta; }).sort(function(a,b){ return a.cpl - b.cpl; });
+    var maxCosto = Math.max.apply(null, [meta].concat(conLeads.map(function(c){ return c.cpl; })));
+    var maxLeads = Math.max.apply(null, [1].concat(conLeads.map(function(c){ return c.leads; })));
+    var totalLeads = conLeads.reduce(function(a,c){ return a + c.leads; }, 0);
+    var pct = function(v, max){ return Math.round(v / max * 1000) / 10; };
+
+    function grupo(clase, icono, titulo, lista){
+      var g = lista.reduce(function(a,c){ return a + c.gasto; }, 0), l = lista.reduce(function(a,c){ return a + c.leads; }, 0);
+      var cab = '<header><b><em>' + icono + '</em>' + titulo + '</b><div class="cifras">' +
+        '<span><strong>' + lista.length + '</strong>campañas</span>' +
+        '<span><strong>' + entero(l) + '</strong>leads (' + (totalLeads ? Math.round(l / totalLeads * 100) : 0) + '%)</span>' +
+        '<span><strong>' + (l ? plata(g / l) : '–') + '</strong>por lead</span>' +
+        '<span><strong>' + plata(g) + '</strong>inversión</span></div></header>';
+      var filas = lista.length ? '<div class="reng titulos"><span class="nom">Campaña</span><span>Costo por lead</span><span>Leads</span></div>' +
+        lista.map(function(c){
+          return '<div class="reng" title="' + esc(c.nombre + ' — ' + plata(c.cpl) + ' por lead, ' + c.leads + ' leads, ' + plata(c.gasto) + ' invertidos, ' + c.estado.toLowerCase()) + '">' +
+            '<span class="nom">' + esc(corto(c)) + (c.leads < 10 ? ' <small style="color:var(--gris-medio)">(pocos datos)</small>' : '') + '</span>' +
+            '<span class="med costo"><b>' + plata(c.cpl) + '</b><span class="pista"><i style="width:' + pct(c.cpl, maxCosto) + '%"></i><u style="left:' + pct(meta, maxCosto) + '%"></u></span></span>' +
+            '<span class="med cant"><b>' + entero(c.leads) + '</b><span class="pista"><i style="width:' + pct(c.leads, maxLeads) + '%"></i></span></span></div>';
+        }).join('') : '<div class="vacio">Ninguna campaña.</div>';
+      return '<section class="' + clase + '">' + cab + filas + '</section>';
+    }
+    $('grafObjetivo').innerHTML = grupo('arriba', '▲', 'Por encima del objetivo: cada lead cuesta más', arriba) +
+      grupo('abajo', '▼', 'Por debajo del objetivo: cada lead cuesta menos', abajo);
+    var sin = CAMP.length - conLeads.length;
+    $('notaObjetivo').textContent = 'Objetivo: ' + plata(meta) + ' por lead, sin margen de tolerancia (la tabla de abajo sí admite 15% para marcar «En la meta»).' +
+      (sin ? ' No se incluyen ' + sin + ' campañas sin leads.' : '');
   }
 
   function filtradas(){
