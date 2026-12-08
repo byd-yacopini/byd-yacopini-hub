@@ -95,6 +95,9 @@
 <script>
 (function(){
   var M = window.bydMarketing, inp = document.getElementById('mktArchivo'), est = document.getElementById('mktEstado'), btn = document.getElementById('mktGuardar');
+  // El cuadro de Marketing es solo para Gerencia (esta pantalla también la usan Jefe de Ventas y Administración).
+  var tipo = ''; try { var ac = window.bydAcceso && window.bydAcceso.leer(); tipo = (ac && ac.tipo) || ''; } catch (e) {}
+  if (tipo !== 'gerencia'){ var caja = document.getElementById('mktCaja'); if (caja) caja.parentNode.removeChild(caja); return; }
   if (!M || !inp) return;
   var rep = null;
   function dma(i){ return i ? i.slice(8,10) + '/' + i.slice(5,7) + '/' + i.slice(0,4) : ''; }

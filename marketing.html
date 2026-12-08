@@ -154,7 +154,14 @@
 
 <script>
 (function(){
-  try { var ac = window.bydAcceso && window.bydAcceso.leer(); if (ac && ac.tipo === 'vendedor'){ location.replace('./panel_ventas.html'); return; } } catch (e) {}
+  // Solo Gerencia. Cualquier otro rol vuelve a su pantalla (y el Apps Script tampoco le entrega los datos).
+  try {
+    var ac = window.bydAcceso && window.bydAcceso.leer();
+    if (ac && ac.tipo && ac.tipo !== 'gerencia'){
+      location.replace({ vendedor:'./panel_ventas.html', jefe:'./panel_jefe.html' }[ac.tipo] || './index.html');
+      return;
+    }
+  } catch (e) {}
   var M = window.bydMarketing;
   var $ = function(id){ return document.getElementById(id); };
   var MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];

@@ -841,6 +841,9 @@ async function ubicar(user, opciones = {}) {
 // en un teléfono o una PC compartida es la forma de darse cuenta.
 function saludar(nombre, tipo) {
   tipo = tipo || window.bydAcceso?.leer()?.tipo
+  // Marketing es solo para Gerencia (el Apps Script lo vuelve a controlar al leer y guardar).
+  const tarjetaMarketing = document.getElementById('tarjetaMarketing')
+  if (tarjetaMarketing) tarjetaMarketing.style.display = tipo === 'gerencia' ? '' : 'none'
   const panel = { vendedor: ['panel_ventas.html', 'Mi panel'], jefe: ['panel_jefe.html', 'Panel del jefe'] }[tipo]
   const enlace = document.getElementById('bydMiPanel')
   if (enlace && panel) { enlace.href = './' + panel[0]; enlace.textContent = panel[1]; enlace.hidden = false }
@@ -1429,7 +1432,7 @@ if (data.session) {
         <div class="chev">›</div>
       </a>
 
-      <a class="card" href="./marketing.html">
+      <a class="card" href="./marketing.html" id="tarjetaMarketing" style="display:none">
         <div class="icon" style="background:linear-gradient(135deg,#E0283A,#8F1824);"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 11v2a2 2 0 002 2h2l4 4V5L7 9H5a2 2 0 00-2 2z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M15 9.5a3.5 3.5 0 010 5M17.8 7a7.5 7.5 0 010 10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div>
         <div class="card-body">
           <p class="t">Marketing</p>
