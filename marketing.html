@@ -97,6 +97,17 @@
     .obj .reng .nom{ grid-column:1 / -1; }
     .obj .reng.titulos .nom{ display:none; }
   }
+  /* Evolución en el tiempo */
+  .filtros select#tVer{ max-width:min(420px, 80vw); }
+  .tendencia{ font-size:14px; line-height:1.5; margin:0 0 10px; color:var(--negro); }
+  .tendencia .sube{ color:var(--verde); font-weight:800; }
+  .tendencia .baja{ color:var(--rojo); font-weight:800; }
+  .serie-tit{ font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--gris-medio); margin:8px 0 2px; }
+  .serie-tit small{ text-transform:none; letter-spacing:0; font-weight:500; }
+  .serie svg{ display:block; width:100%; height:auto; touch-action:pan-y; }
+  .serie text{ font-family:inherit; font-size:10.5px; fill:#8C8C8C; }
+  .serie text.valor{ fill:#0A0A0A; font-weight:700; paint-order:stroke; stroke:#fff; stroke-width:4px; }
+  .detalle-punto{ font-size:12.5px; margin:8px 0 0; color:var(--gris-oscuro); min-height:19px; }
   details summary{ cursor:pointer; font-weight:800; font-size:14px; }
   details ul{ font-size:12.5px; line-height:1.6; color:var(--gris-oscuro); padding-left:18px; }
   .vacio{ text-align:center; color:var(--gris-medio); font-size:13.5px; padding:26px 10px; }
@@ -142,6 +153,21 @@
       <p class="sub" id="notaObjetivo" style="margin:10px 0 0"></p>
     </div>
 
+    <div class="card">
+      <h2>Evolución de leads en el tiempo</h2>
+      <div class="filtros">
+        <label>Mostrar<select id="tVer"></select></label>
+        <label id="tGranoBox">Agrupar<select id="tGrano"></select></label>
+      </div>
+      <p class="tendencia" id="tResumen"></p>
+      <div class="serie-tit">Leads por día</div>
+      <div class="serie" id="tLeads"></div>
+      <div class="serie-tit">Costo por lead <small>(la raya punteada es tu objetivo)</small></div>
+      <div class="serie" id="tCosto"></div>
+      <p class="detalle-punto" id="tDetalle"></p>
+      <p class="sub" id="tAyuda" style="margin:6px 0 0"></p>
+    </div>
+
     <div class="decidir">
       <div class="card"><h2>Revisar o pausar</h2><p>Cuestan más que tu meta. Ordenadas por la plata que pagaste de más.</p><div id="listaCaras"></div></div>
       <div class="card"><h2>Repetir o subir presupuesto</h2><p>Traen leads más baratos que tu meta, con volumen suficiente para creerlo.</p><div id="listaBuenas"></div></div>
@@ -175,6 +201,7 @@
           <li><b>Eficiente:</b> cuesta 15% o más por debajo de la meta. <b>En la meta:</b> hasta 15% arriba o abajo. <b>Cara:</b> entre 15% y 50% arriba. <b>Muy cara:</b> más de 50% arriba.</li>
           <li><b>Pocos datos:</b> menos de 10 leads; todavía no alcanza para juzgarla. <b>Sin leads:</b> ya gastó más que un lead de la meta y no trajo ninguno.</li>
           <li><b>Pagado de más:</b> en las campañas caras, lo gastado menos lo que habrían costado esos mismos leads al precio de la meta.</li>
+          <li><b>Evolución:</b> se compara en leads por día, para que un mes entero y una semana se puedan medir con la misma vara.</li>
           <li><b>Zona, canal y tipo</b> salen del nombre de la campaña (por ejemplo «BYD VD | SAN JUAN | C.POT (WP)»). Si una campaña se nombra distinto, queda «Sin zona».</li>
           <li><b>Días activa:</b> solo si el reporte trae la columna «Inicio» de la campaña. Sin ella se muestran los meses con inversión y la fecha de fin.</li>
           <li>Se guarda solo el <b>último reporte cargado</b>: cada carga reemplaza a la anterior.</li>
@@ -201,7 +228,7 @@
   var MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   var guardado = null;      // último reporte guardado en el servidor
   var previa = null;        // archivo elegido y todavía no guardado
-  var CAMP = [], MONEDA = 'ARS', PROMEDIO = 0, ORDEN = { k:'gasto', asc:false };
+  var CAMP = [], FILAS = [], MONEDA = 'ARS', PROMEDIO = 0, ORDEN = { k:'gasto', asc:false };
 
   function esc(s){ var d = document.createElement('div'); d.textContent = (s == null ? '' : String(s)); return d.innerHTML.replace(/"/g, '&quot;'); }
   function entero(n){ return Math.round(n || 0).toLocaleString('es-AR'); }
@@ -244,6 +271,7 @@
   // ---------- Una fila por campaña, sumando todos los períodos del reporte ----------
   function agrupar(filas){
     var por = {};
+    var periodos = Object.keys(filas.reduce(function(a,f){ a[f.d + '_' + f.h] = 1; return a; }, {})).length;
     filas.forEach(function(f){
       var c = por[f.c] || (por[f.c] = { nombre:f.c, gasto:0, leads:0, visitas:0, im:0, al:0, cl:0, meses:{}, ultimo:'', estadoMeta:'', fin:'', inicio:'', canales:{}, hasta:'' });
       c.gasto += f.g; c.im += f.im; c.al += f.al; c.cl += f.cl;
@@ -270,7 +298,8 @@
         c.actividad = c.dias + (c.dias === 1 ? ' día' : ' días');
       } else { c.dias = null; c.actividad = meses; }
       c.finTxt = c.fin ? (c.fin < hoyIso() ? 'terminó ' : 'termina ') + dm(c.fin) : '';
-      c.frec = c.al > 0 ? c.im / c.al : 0;
+      // El alcance no se puede sumar entre muchos períodos (se contaría la misma persona varias veces).
+      c.frec = c.al > 0 && periodos <= 2 ? c.im / c.al : 0;
       c.ctr = c.im > 0 ? c.cl / c.im * 100 : 0;
       return c;
     });
@@ -299,7 +328,9 @@
 
   function dibujar(rep){
     MONEDA = rep.moneda || 'ARS';
+    FILAS = rep.filas;
     CAMP = agrupar(rep.filas);
+    prepararTiempo();
     var conLeads = CAMP.filter(function(c){ return c.leads > 0; });
     var g = conLeads.reduce(function(a,c){ return a + c.gasto; }, 0), l = conLeads.reduce(function(a,c){ return a + c.leads; }, 0);
     PROMEDIO = l ? g / l : 0;
@@ -346,8 +377,167 @@
       return item(c, plata(c.gasto), c.visitas ? plata(c.gasto / c.visitas) + ' por visita' : '', c.estado + ' · ' + entero(c.visitas) + ' visitas');
     }).join('') : '<div class="vacio">No hay campañas de tráfico con gasto.</div>';
 
-    dibujarObjetivo(); dibujarTabla(); dibujarSegmentos();
+    dibujarObjetivo(); dibujarTiempo(); dibujarTabla(); dibujarSegmentos();
   }
+
+  // ---------- Evolución en el tiempo ----------
+  function diaNum(iso){ return Math.round(Date.parse(iso + 'T00:00:00Z') / 86400000); }
+  function isoDe(n){ return new Date(n * 86400000).toISOString().slice(0,10); }
+  // Qué tan fino viene el reporte: por día, por semana o por períodos más largos.
+  function granoDatos(){
+    var max = FILAS.reduce(function(a,f){ return f.d && f.h ? Math.max(a, diaNum(f.h) - diaNum(f.d) + 1) : a; }, 0);
+    return max <= 1 ? 'dia' : (max <= 7 ? 'semana' : 'periodo');
+  }
+  function prepararTiempo(){
+    var ver = $('tVer'), antes = ver.value;
+    var zonas = CAMP.map(function(c){ return c.zona; }).filter(function(z,i,a){ return a.indexOf(z) === i; }).sort();
+    var conLeads = CAMP.filter(function(c){ return c.leads > 0; }).sort(function(a,b){ return b.leads - a.leads; });
+    ver.innerHTML = '<option value="">Todas las campañas</option>' +
+      '<optgroup label="Por zona">' + zonas.map(function(z){ return '<option value="z:' + esc(z) + '">' + esc(z) + '</option>'; }).join('') + '</optgroup>' +
+      '<optgroup label="Una campaña">' + conLeads.map(function(c){ return '<option value="c:' + esc(c.nombre) + '">' + esc(corto(c)) + '</option>'; }).join('') + '</optgroup>';
+    ver.value = antes; if (ver.selectedIndex < 0) ver.value = '';
+    var grano = granoDatos(), sel = $('tGrano');
+    $('tGranoBox').hidden = grano !== 'dia';
+    var largo = FILAS.length ? diaNum(FILAS.reduce(function(a,f){ return f.h > a ? f.h : a; }, '')) - diaNum(FILAS.reduce(function(a,f){ return !a || f.d < a ? f.d : a; }, '')) + 1 : 0;
+    if (grano === 'dia'){
+      sel.innerHTML = '<option value="dia">Por día</option><option value="semana">Por semana</option><option value="mes">Por mes</option>';
+      sel.value = largo > 45 ? 'semana' : 'dia';
+    } else { sel.innerHTML = '<option value="periodo"></option>'; }
+  }
+
+  function series(){
+    var ver = $('tVer').value, vista = $('tGrano').value, grano = granoDatos();
+    var campania = {}; CAMP.forEach(function(c){ campania[c.nombre] = c; });
+    var cubos = {};
+    FILAS.forEach(function(f){
+      if (!f.d || !f.h) return;
+      var clave = f.d + '_' + f.h;
+      if (grano === 'dia' && vista === 'semana'){ var n = diaNum(f.d); clave = isoDe(n - ((new Date(n * 86400000).getUTCDay() + 6) % 7)); }
+      if (grano === 'dia' && vista === 'mes') clave = f.d.slice(0,7);
+      var x = cubos[clave] || (cubos[clave] = { desde:f.d, hasta:f.h, dias:{}, leads:0, gasto:0, gastoLeads:0 });
+      if (f.d < x.desde) x.desde = f.d;
+      if (f.h > x.hasta) x.hasta = f.h;
+      // Los días se cuentan con todas las campañas, así el filtro no cambia el divisor.
+      for (var k = diaNum(f.d); k <= diaNum(f.h); k++) x.dias[k] = 1;
+      var c = campania[f.c];
+      if (!c) return; // campaña sin gasto en todo el reporte
+      if (ver.indexOf('z:') === 0 && c.zona !== ver.slice(2)) return;
+      if (ver.indexOf('c:') === 0 && c.nombre !== ver.slice(2)) return;
+      var tipo = M.claseResultado(f.i);
+      var leads = (tipo === 'whatsapp' || tipo === 'formulario') ? f.r : 0;
+      x.leads += leads; x.gasto += f.g;
+      if (!(c.canalId === 'trafico' && !c.leads)) x.gastoLeads += f.g;
+    });
+    return Object.keys(cubos).map(function(k){
+      var x = cubos[k];
+      x.n = Object.keys(x.dias).length;
+      x.porDia = x.n ? x.leads / x.n : 0;
+      x.cpl = x.leads ? x.gastoLeads / x.leads : null;
+      var mesEntero = x.desde.slice(8) === '01' && x.hasta.slice(0,7) === x.desde.slice(0,7) && isoDe(diaNum(x.hasta) + 1).slice(8) === '01';
+      x.etiqueta = mesEntero || vista === 'mes' ? MESES[Number(x.desde.slice(5,7)) - 1] : (x.desde === x.hasta || vista === 'semana' ? dm(x.desde) : dm(x.desde) + '–' + dm(x.hasta));
+      x.rango = x.desde === x.hasta ? dm(x.desde) : dm(x.desde) + ' al ' + dm(x.hasta);
+      return x;
+    }).sort(function(a,b){ return a.desde < b.desde ? -1 : (a.desde > b.desde ? 1 : 0); });
+  }
+
+  function uno(n){ return n.toLocaleString('es-AR', { maximumFractionDigits:1 }); }
+
+  function tendencia(s){
+    if (s.length < 2) return 'El reporte trae un solo período: todavía no hay con qué comparar.';
+    var ahora, antes, etiquetaAhora, etiquetaAntes;
+    var diario = s.every(function(x){ return x.n === 1; });
+    function junta(lista){ var l = 0, n = 0; lista.forEach(function(x){ l += x.leads; n += x.n; }); return n ? l / n : 0; }
+    if (diario && s.length >= 14){
+      ahora = junta(s.slice(-7)); antes = junta(s.slice(-14,-7)); etiquetaAhora = 'Últimos 7 días'; etiquetaAntes = 'los 7 anteriores';
+    } else {
+      // Un último tramo de uno o dos días (semana recién empezada) no sirve para comparar.
+      var base = !diario && s.length > 2 && s[s.length - 1].n < 3 ? s.slice(0, -1) : s;
+      var u = base[base.length - 1], p = base[base.length - 2];
+      ahora = u.porDia; antes = p.porDia; etiquetaAhora = 'Del ' + u.rango; etiquetaAntes = 'el período del ' + p.rango;
+    }
+    if (!antes) return etiquetaAhora + ': <b>' + uno(ahora) + ' leads por día</b>. Antes no había leads para comparar.';
+    var v = Math.round((ahora - antes) / antes * 100);
+    var marca = Math.abs(v) < 5 ? '<b>se mantiene</b> (' + (v > 0 ? '+' : '') + v + '%)' : (v > 0 ? '<span class="sube">▲ subió ' + v + '%</span>' : '<span class="baja">▼ bajó ' + Math.abs(v) + '%</span>');
+    return etiquetaAhora + ': <b>' + uno(ahora) + ' leads por día</b>, ' + marca + ' frente ' + (etiquetaAntes.indexOf('el ') === 0 ? 'al ' + etiquetaAntes.slice(3) : 'a ' + etiquetaAntes) + ' (' + uno(antes) + ' por día).';
+  }
+
+  // Un gráfico por medida (nunca dos escalas en el mismo): barras si hay pocos períodos, línea si hay muchos.
+  function trazar(caja, s, valor, formato, color, objetivo){
+    var W = Math.max(280, caja.clientWidth || 600), H = 150, ml = 58, mr = 8, mt = 16, mb = 20;
+    var aw = W - ml - mr, ah = H - mt - mb;
+    // Escala con marcas redondas: 0, la mitad y el tope.
+    var alto0 = Math.max.apply(null, [objetivo || 0, 1].concat(s.map(function(x){ return valor(x) || 0; })));
+    var pot = Math.pow(10, Math.floor(Math.log(alto0 / 2) / Math.LN10));
+    var salto = [1, 2, 2.5, 4, 5, 10].map(function(k){ return k * pot; }).filter(function(k){ return k * 2 >= alto0; })[0] || alto0 / 2;
+    var max = salto * 2;
+    var y = function(v){ return mt + ah - v / max * ah; };
+    var paso = aw / Math.max(1, s.length);
+    var cx = function(i){ return ml + paso * (i + 0.5); };
+    var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">', rotulos = '';
+    [0, salto, max].forEach(function(v){
+      out += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#E4E4E4"/>' +
+        '<text x="' + (ml - 6) + '" y="' + (y(v) + 3.5) + '" text-anchor="end">' + formato(v) + '</text>';
+    });
+    var pocos = s.length <= 12;
+    if (pocos){
+      var ancho = Math.min(56, paso * 0.6);
+      s.forEach(function(x, i){
+        var v = valor(x);
+        if (v == null) return;
+        var yy = y(v), alto = mt + ah - yy, r = Math.min(4, alto);
+        out += '<path fill="' + color + '" d="M' + (cx(i) - ancho/2) + ' ' + (mt + ah) + ' v' + -(alto - r) + ' q0 ' + -r + ' ' + r + ' ' + -r + ' h' + (ancho - 2*r) + ' q' + r + ' 0 ' + r + ' ' + r + ' v' + (alto - r) + ' z"/>';
+        rotulos += '<text class="valor" x="' + cx(i) + '" y="' + (yy - 5) + '" text-anchor="middle">' + formato(v) + '</text>';
+      });
+    } else {
+      var d = '', pluma = false;
+      s.forEach(function(x, i){
+        var v = valor(x);
+        if (v == null){ pluma = false; return; }
+        d += (pluma ? 'L' : 'M') + cx(i) + ' ' + y(v); pluma = true;
+      });
+      out += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      s.forEach(function(x, i){ var v = valor(x); if (v != null && (s.length <= 40 || i === s.length - 1)) out += '<circle cx="' + cx(i) + '" cy="' + y(v) + '" r="' + (i === s.length - 1 ? 4 : 2.5) + '" fill="' + color + '"/>'; });
+    }
+    if (objetivo) out += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(objetivo) + '" y2="' + y(objetivo) + '" stroke="#0A0A0A" stroke-width="1.5" stroke-dasharray="5 4"/>';
+    out += rotulos; // los números van por encima de la raya del objetivo
+    var cada = Math.max(1, Math.ceil(s.length / Math.floor(aw / 56)));
+    s.forEach(function(x, i){ if (i % cada === 0) out += '<text x="' + cx(i) + '" y="' + (H - 5) + '" text-anchor="middle">' + x.etiqueta + '</text>'; });
+    s.forEach(function(x, i){ out += '<rect data-i="' + i + '" x="' + (ml + paso * i) + '" y="' + mt + '" width="' + paso + '" height="' + ah + '" fill="transparent"/>'; });
+    caja.innerHTML = out + '</svg>';
+  }
+
+  var SERIE = [];
+  function detallePunto(i){
+    var x = SERIE[i];
+    if (!x) return;
+    $('tDetalle').textContent = x.rango + ' (' + x.n + (x.n === 1 ? ' día' : ' días') + '): ' + entero(x.leads) + ' leads · ' + uno(x.porDia) + ' por día · ' +
+      (x.cpl ? plata(x.cpl) + ' por lead' : 'sin leads') + ' · ' + plata(x.gasto) + ' invertidos';
+  }
+  function dibujarTiempo(){
+    SERIE = series();
+    $('tResumen').innerHTML = tendencia(SERIE);
+    trazar($('tLeads'), SERIE, function(x){ return x.porDia; }, uno, '#1565D8', 0);
+    trazar($('tCosto'), SERIE, function(x){ return x.cpl; }, function(v){ return plata(v); }, '#6B6B6B', metaActual());
+    detallePunto(SERIE.length - 1);
+    var grano = granoDatos();
+    $('tAyuda').textContent = grano === 'periodo'
+      ? 'Tu reporte trae ' + SERIE.length + (SERIE.length === 1 ? ' período' : ' períodos') + ' largos. Para ver la curva día por día, en Meta elegí Desglose › Por tiempo › Día antes de exportar (podés pedir los últimos 90 días) y cargá ese archivo.'
+      : 'Tocá o pasá el cursor por el gráfico para ver cada ' + (grano === 'semana' ? 'semana' : 'punto') + '. La línea cubre el período que trae el último reporte cargado.';
+  }
+  ['tLeads','tCosto'].forEach(function(id){
+    ['pointermove','pointerdown'].forEach(function(ev){
+      $(id).addEventListener(ev, function(e){ var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i !== null && i !== undefined) detallePunto(Number(i)); });
+    });
+  });
+  $('tVer').addEventListener('change', dibujarTiempo);
+  $('tGrano').addEventListener('change', dibujarTiempo);
+  var esperaAncho = null, anchoAnterior = window.innerWidth;
+  window.addEventListener('resize', function(){
+    if (window.innerWidth === anchoAnterior) return;
+    anchoAnterior = window.innerWidth;
+    clearTimeout(esperaAncho);
+    esperaAncho = setTimeout(function(){ if (!$('tablero').hidden) dibujarTiempo(); }, 200);
+  });
 
   // Nombre corto para el gráfico: se quitan las siglas que repiten todas las campañas.
   function corto(c){

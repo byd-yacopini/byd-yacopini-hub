@@ -74,7 +74,9 @@
     i: [/^indicador de resultado$/, /^indicador de resultados?$/], r: [/^resultados$/],
     g: [/^importe gastado/], im: [/^impresiones/], al: [/^alcance/], cl: [/^clics en el enlace/],
     f: [/^fin$/, /^finalizacion/], ini: [/^inicio$/, /^comienzo$/, /^fecha de inicio/],
-    p: [/^presupuesto/], tp: [/^tipo de presupuesto/]
+    p: [/^presupuesto/], tp: [/^tipo de presupuesto/],
+    // Solo aparecen si en Meta se exporta con "Desglose > Por tiempo".
+    dia: [/^dia$/], sem: [/^semana$/], mes: [/^mes$/]
   }
 
   function aFilas(matriz) {
@@ -110,8 +112,16 @@
       var v = function (key) { return idx[key] === undefined ? '' : fila[idx[key]] }
       var nombre = String(v('c') == null ? '' : v('c')).trim()
       if (!nombre) continue
+      // Con desglose por tiempo, el período de la fila es el del desglose y no el del informe entero.
+      var d = fecha(v('d')), h = fecha(v('h'))
+      var dia = fecha(v('dia'))
+      if (dia) { d = dia; h = dia }
+      else {
+        var tramo = String(v('sem') || v('mes') || '').match(/\d{4}-\d{2}-\d{2}/g)
+        if (tramo) { d = tramo[0]; h = tramo[1] || tramo[0] }
+      }
       filas.push({
-        d: fecha(v('d')), h: fecha(v('h')), c: nombre, e: String(v('e') || '').trim(), i: String(v('i') || '').trim(),
+        d: d, h: h, c: nombre, e: String(v('e') || '').trim(), i: String(v('i') || '').trim(),
         r: numero(v('r')), g: numero(v('g')), im: numero(v('im')), al: numero(v('al')), cl: numero(v('cl')),
         f: fecha(v('f')), ini: fecha(v('ini')), p: numero(v('p')), tp: String(v('tp') || '').trim()
       })
