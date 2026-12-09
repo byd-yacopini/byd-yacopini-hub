@@ -172,7 +172,42 @@
     return { campanias: Object.keys(nombres).length, gasto: gasto, leads: leads, desde: desde, hasta: hasta }
   }
 
+  // Una fila por campaña (solo las que gastaron), con su estado, costo por lead y nombre corto.
+  // La usan Marketing y el Tablero, para que los dos muestren los mismos números.
+  function agrupar(filas) {
+    var por = {}
+    var hoy = new Date().toISOString().slice(0, 10)
+    filas.forEach(function (f) {
+      var c = por[f.c] || (por[f.c] = { n: f.c, gasto: 0, leads: 0, visitas: 0, ultimo: '', estadoMeta: '', fin: '', form: false })
+      c.gasto += f.g
+      var k = claseResultado(f.i)
+      if (k === 'whatsapp' || k === 'formulario') { c.leads += f.r; if (k === 'formulario') c.form = true }
+      if (k === 'trafico') c.visitas += f.r
+      if (f.h >= c.ultimo) { c.ultimo = f.h; c.estadoMeta = f.e }
+      if (f.f > c.fin) c.fin = f.f
+    })
+    return Object.keys(por).map(function (k) { return por[k] }).filter(function (c) { return c.gasto > 0 }).map(function (c) {
+      c.activa = !(/completed|inactive|archived|deleted/i.test(c.estadoMeta) || (c.fin && c.fin < hoy))
+      c.cpl = c.leads ? c.gasto / c.leads : null
+      var partes = c.n.split('|').map(function (p) { return p.trim() }).filter(function (p) { return p && !/^(BYD|BYD ?VD|CBO|ABO|C\.POT.*)$/i.test(p) && !/^TR[ÁA]FICO/i.test(p) })
+      c.corto = partes.map(function (p) { return /^SR$/i.test(p) ? 'SAN RAFAEL' : p }).join(' · ') + (c.form ? ' · Formulario' : '')
+      return c
+    })
+  }
+
+  function zonaDe(n) {
+    var s = String(n).toUpperCase()
+    if (/MENDOZA|\bMZA\b/.test(s)) return 'Mendoza'
+    if (/SAN JUAN/.test(s)) return 'San Juan'
+    if (/SAN LUIS/.test(s)) return 'San Luis'
+    if (/NEUQU/.test(s)) return 'Neuquén'
+    if (/SAN RAFAEL|(^|[|\s])SR([|\s]|$)/.test(s)) return 'San Rafael'
+    return 'Sin zona'
+  }
+
   window.bydMarketing = {
+    agrupar: agrupar,
+    zonaDe: zonaDe,
     parsear: parsear,
     aFilas: aFilas,
     leerCsv: leerCsv,

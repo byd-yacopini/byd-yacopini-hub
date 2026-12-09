@@ -728,6 +728,8 @@
 <link rel="preconnect" href="https://mgicnwnvtfkrxmkmewnt.supabase.co">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
 <script defer src="postventa_tablero.js"></script>
+<script defer src="marketing_carga.js?v=2"></script>
+<script defer src="tablero_marketing.js"></script>
 <script type="module">
 // El ingreso con la cuenta del Portal de Calidad.
 const { createClient } = window.supabase
@@ -844,6 +846,7 @@ function saludar(nombre, tipo) {
   // Marketing es solo para Gerencia (el Apps Script lo vuelve a controlar al leer y guardar).
   const tarjetaMarketing = document.getElementById('tarjetaMarketing')
   if (tarjetaMarketing) tarjetaMarketing.style.display = tipo === 'gerencia' ? '' : 'none'
+  window.bydTableroMarketing?.aplicar()
   const panel = { vendedor: ['panel_ventas.html', 'Mi panel'], jefe: ['panel_jefe.html', 'Panel del jefe'] }[tipo]
   const enlace = document.getElementById('bydMiPanel')
   if (enlace && panel) { enlace.href = './' + panel[0]; enlace.textContent = panel[1]; enlace.hidden = false }
@@ -1006,6 +1009,7 @@ if (data.session) {
   </div>
   <div class="tabs sub-tabs" id="subTabs">
     <button class="tab-btn active" data-tab="general">General</button>
+    <button class="tab-btn" data-tab="marketing" style="display:none">Marketing</button>
     <button class="tab-btn" data-tab="leads">Leads</button>
     <button class="tab-btn" data-tab="solicitudes">Solicitudes</button>
     <button class="tab-btn" data-tab="stock">Stock</button>
@@ -1051,6 +1055,19 @@ if (data.session) {
           <div class="kpi"><div class="n" id="kpiConversionGeneral">–</div><div class="l">Tasa de conversión de leads</div><div class="pct-badge neutral" id="kpiConversionGeneralPct"></div></div>
           <div class="kpi"><div class="n" id="kpiPromedioVentasGeneral">–</div><div class="l">Promedio de ventas por vendedor</div></div>
           <div class="kpi"><div class="n" id="kpiUtilidadHoy">–</div><div class="l">Utilidad hoy</div></div>
+        </div>
+
+        <!-- Marketing: solo Gerencia (la llena tablero_marketing.js). -->
+        <div class="tcard" id="tarjetaMktGeneral" style="display:none;column-span:all;">
+          <h2>Marketing — campañas de Meta (mes)</h2>
+          <div class="kpi-grid" style="margin-bottom:0;">
+            <div class="kpi"><div class="n" id="mkgLeads">–</div><div class="l">Leads de campañas</div><div class="kpi-usd" id="mkgLeadsSub"></div></div>
+            <div class="kpi"><div class="n" id="mkgActivas">–</div><div class="l">Campañas activas</div><div class="kpi-usd" id="mkgActivasSub"></div></div>
+            <div class="kpi"><div class="n" id="mkgCpl">–</div><div class="l">Costo por lead</div><div class="pct-badge neutral" id="mkgCplPct"></div></div>
+            <div class="kpi"><div class="n" id="mkgInversion">–</div><div class="l">Inversión en campañas activas</div><div class="kpi-usd" id="mkgInversionSub"></div></div>
+          </div>
+          <p class="note" id="mkgNota"></p>
+          <div class="no-print" style="margin-top:10px;"><button type="button" class="btn-pdf" id="mkgVer">Ver resumen de Marketing ›</button></div>
         </div>
 
         <div class="tcard">
@@ -1123,6 +1140,44 @@ if (data.session) {
             <div class="pie-chart" id="tipoPieChartGeneral"></div>
             <div class="pie-legend" id="tipoPieLegendGeneral"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- ---- MARKETING (solo Gerencia; lo llena tablero_marketing.js) ---- -->
+      <div class="section" id="tab-marketing">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="n" id="mkLeads">–</div><div class="l">Leads de campañas (mes)</div><div class="kpi-usd" id="mkLeadsSub"></div></div>
+          <div class="kpi"><div class="n" id="mkCpl">–</div><div class="l">Costo por lead</div><div class="pct-badge neutral" id="mkCplPct"></div></div>
+          <div class="kpi"><div class="n" id="mkInversion">–</div><div class="l">Inversión (mes)</div><div class="kpi-usd" id="mkInversionSub"></div></div>
+          <div class="kpi"><div class="n" id="mkActivas">–</div><div class="l">Campañas activas</div><div class="kpi-usd" id="mkActivasSub"></div></div>
+        </div>
+
+        <div class="tcard" style="column-span:all;">
+          <h2>Cómo vienen los leads</h2>
+          <p style="margin:0 0 10px;font-size:13.5px;line-height:1.5;" id="mkTendencia"></p>
+          <div id="mkCurva"></div>
+          <p class="note">Cada punto es la cantidad de leads de ese día del mes elegido.</p>
+        </div>
+
+        <div class="tcard">
+          <h2>Para revisar — activas por encima de la meta</h2>
+          <div id="mkRevisar"></div>
+        </div>
+
+        <div class="tcard">
+          <h2>Las que mejor rinden — activas</h2>
+          <div id="mkMejores"></div>
+        </div>
+
+        <div class="tcard">
+          <h2>Por zona</h2>
+          <div id="mkZonas"></div>
+        </div>
+
+        <div class="tcard">
+          <h2>Informe completo</h2>
+          <p class="note" id="mkNota" style="margin-top:0;"></p>
+          <div class="no-print" style="margin-top:10px;"><a class="btn-pdf" href="./marketing.html" style="text-decoration:none;">Abrir Marketing ›</a></div>
         </div>
       </div>
 
@@ -2524,7 +2579,7 @@ if (data.session) {
   // Solapas propias del Tablero: se imprime esta misma pantalla con un encabezado y solo el resumen
   // (sin filtros, notas ni listas largas). Patentamiento y Calidad viven en un marco: imprimen su
   // propia pantalla, que ya trae sus reglas de impresion. Ningun dato de clientes sale en el PDF.
-  var TITULOS_PDF = { general: 'General', leads: 'Leads', solicitudes: 'Solicitudes', stock: 'Stock', entregas: 'Entregas', patentamiento: 'Patentamiento', calidad: 'Calidad' };
+  var TITULOS_PDF = { general: 'General', marketing: 'Marketing', leads: 'Leads', solicitudes: 'Solicitudes', stock: 'Stock', entregas: 'Entregas', patentamiento: 'Patentamiento', calidad: 'Calidad' };
   var ICONO_PDF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l5 5v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/></svg>';
   var limpiezaPdf = null;
 

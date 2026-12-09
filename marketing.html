@@ -7,7 +7,7 @@
 <script src="tema.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="marketing_carga.js"></script>
+<script src="marketing_carga.js?v=2"></script>
 <style>
   :root{ --negro:#0A0A0A; --carbon:#2A2A2A; --gris:#6B6B6B; --linea:#E1E1E1; --fondo:#F2F2F2; --verde:#1B7F4C; --rojo:#C0392B; --neutro:#9A9A9A; --azul:#1565D8; }
   *{ box-sizing:border-box; }
@@ -252,26 +252,7 @@
   function millones(n){ return n >= 1e6 ? '$' + (n / 1e6).toLocaleString('es-AR', { maximumFractionDigits:1 }) + ' millones' : plata(n); }
   function dm(i){ return Number(i.slice(8,10)) + '/' + Number(i.slice(5,7)); }
 
-  function agrupar(filas){
-    var por = {};
-    var hoy = new Date().toISOString().slice(0,10);
-    filas.forEach(function(f){
-      var c = por[f.c] || (por[f.c] = { n:f.c, gasto:0, leads:0, visitas:0, ultimo:'', estadoMeta:'', fin:'', form:false });
-      c.gasto += f.g;
-      var k = M.claseResultado(f.i);
-      if (k === 'whatsapp' || k === 'formulario'){ c.leads += f.r; if (k === 'formulario') c.form = true; }
-      if (k === 'trafico') c.visitas += f.r;
-      if (f.h >= c.ultimo){ c.ultimo = f.h; c.estadoMeta = f.e; }
-      if (f.f > c.fin) c.fin = f.f;
-    });
-    return Object.keys(por).map(function(k){ return por[k]; }).filter(function(c){ return c.gasto > 0; }).map(function(c){
-      c.activa = !(/completed|inactive|archived|deleted/i.test(c.estadoMeta) || (c.fin && c.fin < hoy));
-      c.cpl = c.leads ? c.gasto / c.leads : null;
-      var partes = c.n.split('|').map(function(p){ return p.trim(); }).filter(function(p){ return p && !/^(BYD|BYD ?VD|CBO|ABO|C\.POT.*)$/i.test(p) && !/^TR[ÁA]FICO/i.test(p); });
-      c.corto = partes.map(function(p){ return /^SR$/i.test(p) ? 'SAN RAFAEL' : p; }).join(' · ') + (c.form ? ' · Formulario' : '');
-      return c;
-    });
-  }
+  var agrupar = M.agrupar, zonaDe = M.zonaDe;   // compartidas con el Tablero (marketing_carga.js)
 
   var CUAL = 'todas';
   function esDe(c, cual){ return cual === 'todas' || (cual === 'activas' ? c.activa : !c.activa); }
@@ -404,15 +385,6 @@
   var MEDIDA = 'leads', GRANO = 'dia', SERIE = [];
   // Qué se está mostrando: '' = todas, 'z:Zona' o 'c:Nombre de campaña'. B es la segunda para comparar.
   var SEL_A = '', SEL_B = '', COLOR_A = '#1565D8', COLOR_B = '#D9730D';
-  function zonaDe(n){
-    var s = n.toUpperCase();
-    if (/MENDOZA|\bMZA\b/.test(s)) return 'Mendoza';
-    if (/SAN JUAN/.test(s)) return 'San Juan';
-    if (/SAN LUIS/.test(s)) return 'San Luis';
-    if (/NEUQU/.test(s)) return 'Neuquén';
-    if (/SAN RAFAEL|(^|[|\s])SR([|\s]|$)/.test(s)) return 'San Rafael';
-    return 'Sin zona';
-  }
   function entraEn(nombre, sel){
     if (!sel) return true;
     return sel.charAt(0) === 'z' ? zonaDe(nombre) === sel.slice(2) : nombre === sel.slice(2);
