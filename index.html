@@ -730,6 +730,7 @@
 <script defer src="postventa_tablero.js"></script>
 <script defer src="marketing_carga.js?v=2"></script>
 <script defer src="tablero_marketing.js"></script>
+<script defer src="reporte_dia.js"></script>
 <script type="module">
 // El ingreso con la cuenta del Portal de Calidad.
 const { createClient } = window.supabase
@@ -1043,6 +1044,7 @@ if (data.session) {
 
       <!-- ---- GENERAL ---- -->
       <div class="section active" id="tab-general">
+        <div class="no-print" style="column-span:all;margin:0 0 12px;"><button type="button" class="btn-pdf" id="btnReporteDia" style="width:100%;justify-content:center;background:#0A0A0A;border-color:#0A0A0A;color:#fff;font-size:14px;padding:13px 16px;">Compartir reporte del día</button></div>
         <div class="kpi-grid">
           <div class="kpi"><div class="n" id="kpiLeadsTotal">–</div><div class="l">Leads BYD (mes)</div></div>
           <div class="kpi"><div class="n" id="kpiSolicitudesTotal">–</div><div class="l">Solicitudes (mes)</div></div>
