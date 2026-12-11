@@ -1,6 +1,7 @@
 // "Compartir reporte del día" (Tablero General, index.html): arma una imagen con el logo y las ventas, entregas,
 // leads web, leads presenciales y service de un día, más los patentamientos de BYD en Mendoza en lo que va
-// del mes y su participación, para compartirla, copiarla o descargarla.
+// del mes y su participación y, solo para Gerencia, las campañas activas y el costo por lead de Marketing.
+// La imagen se puede compartir, copiar o descargar.
 //
 // Leads y entregas salen de los datos del Tablero (Apps Script) filtrados por fecha. Service sale de la
 // agenda del taller (Supabase). Ventas se cuenta solo si el servidor manda la fecha de cada solicitud
@@ -31,6 +32,9 @@
     { id: 'service', nombre: 'Service' },
     { id: 'patentes', nombre: 'Patentamientos BYD' },
     { id: 'participacion', nombre: 'Participación %', paso: '0.1' },
+    // Marketing: solo Gerencia, y no son obligatorios (sin datos, ese bloque no sale en la imagen).
+    { id: 'campanias', nombre: 'Campañas activas', marketing: true },
+    { id: 'cpl', nombre: 'Costo por lead ($)', marketing: true },
   ]
 
   // La misma planilla publicada que lee patentamiento.html, y el mismo lector de Excel.
@@ -164,8 +168,42 @@
     }).catch(function () { return { valores: {}, avisos: ['Patentamientos: no se pudo leer la planilla, completalo a mano.'] } })
   }
 
+  // ------------------------------------------------------------ marketing (solo Gerencia)
+  function esGerencia() {
+    try { var a = window.bydAcceso && window.bydAcceso.leer(); return !!a && a.tipo === 'gerencia' } catch (e) { return false }
+  }
+
+  // Mismas cuentas que la tarjeta de Marketing del Tablero (tablero_marketing.js), para el mes del día elegido.
+  function leerMarketing(iso) {
+    var M = window.bydMarketing
+    if (!esGerencia()) return Promise.resolve({ valores: {}, avisos: [] })
+    var sinDatos = function (motivo) { return { valores: {}, avisos: ['Marketing: ' + motivo + ' Ese bloque no sale en la imagen.'] } }
+    if (!M) return Promise.resolve(sinDatos('no se pudo cargar.'))
+    return M.leer().then(function (j) {
+      if (j.vacio) return sinDatos('todavía no hay ningún reporte cargado.')
+      var todas = j.filas.filter(function (f) { return f.d && f.h })
+      var anio = +iso.slice(0, 4), mes = +iso.slice(5, 7)
+      var primero = iso.slice(0, 8) + '01', ultimo = iso.slice(0, 8) + new Date(Date.UTC(anio, mes, 0)).getUTCDate()
+      var filas = todas.filter(function (f) { return f.d >= primero && f.h <= ultimo })
+      if (!filas.length) return sinDatos('el último reporte cargado no tiene datos de ' + nombreMes(iso.slice(0, 7)) + '.')
+      // El estado (activa o finalizada) es el del reporte completo, no el del mes.
+      var activa = {}
+      M.agrupar(todas).forEach(function (c) { activa[c.n] = c.activa })
+      var activas = 0, leads = 0, gasto = 0
+      M.agrupar(filas).forEach(function (c) {
+        if (activa[c.n]) activas++
+        if (c.leads) { leads += c.leads; gasto += c.gasto }
+      })
+      var hasta = M.resumen(filas).hasta
+      var valores = { campanias: activas }
+      if (leads) valores.cpl = Math.round(gasto / leads)
+      return { valores: valores, avisos: hasta < iso ? ['Marketing: el último reporte cargado llega hasta el ' + diaMes(hasta) + '.'] : [] }
+    }).catch(function (e) { return sinDatos('no se pudo leer el reporte (' + e.message + ').') })
+  }
+
   // ------------------------------------------------------------ imagen
-  var ANCHO = 1080, ALTO = 1440, MARGEN = 88
+  var ANCHO = 1080, MARGEN = 88
+  var ALTO_BASE = 1276, ALTO_MARKETING = 1536
   var LETRA = "Manrope, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
   var logo = new Image(), logoListo = false
   logo.onload = function () { logoListo = true; if (dialogo && dialogo.open) refrescar() }
@@ -196,6 +234,8 @@
   function dibujar() {
     var lienzo = $('rdImagen'), c = lienzo.getContext('2d')
     var iso = $('rdFecha').value || hoyIso()
+    var conMarketing = hayMarketing(), alto = conMarketing ? ALTO_MARKETING : ALTO_BASE
+    if (lienzo.height !== alto) lienzo.height = alto
     var valor = function (id) { var v = $('rd_' + id).value; return v === '' ? '–' : Number(v).toLocaleString('es-AR') }
     function texto(t, x, y, tam, peso, color, alinear, espaciado) {
       c.fillStyle = color; c.textAlign = alinear || 'left'
@@ -211,49 +251,56 @@
     function seccion(nombre, y) { texto(nombre, MARGEN, y, 24, '700', '#6B7280', 'left', 6) }
 
     c.textBaseline = 'alphabetic'
-    c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, ANCHO, ALTO)
+    c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, ANCHO, alto)
 
     var derecha = ANCHO - MARGEN, columna = ANCHO / 2 + 40
 
-    if (logoListo) c.drawImage(logo, MARGEN, 70, 380, 380 * 478 / 1100)
-    else texto('BYD YACOPINI', MARGEN, 164, 52, '700', '#0A0A0A')
-    texto('REPORTE DIARIO', derecha, 112, 24, '700', '#6B7280', 'right', 5)
-    texto(fechaLarga(iso), derecha, 164, 36, '600', '#0A0A0A', 'right')
-    texto(iso.slice(0, 4), derecha, 212, 30, '400', '#6B7280', 'right')
-    linea(MARGEN, 280, derecha, 280)
+    // Dos números lado a lado, con su nombre debajo y la raya del medio.
+    function par(y, izquierdo, nombreIzq, derechoVal, nombreDer) {
+      texto(izquierdo, MARGEN - 4, y + 112, 104, '600', '#0A0A0A')
+      texto(nombreIzq, MARGEN, y + 160, 34, '500', '#3A3F46')
+      texto(derechoVal, columna - 4, y + 112, 104, '600', '#0A0A0A')
+      texto(nombreDer, columna, y + 160, 34, '500', '#3A3F46')
+      linea(ANCHO / 2, y + 26, ANCHO / 2, y + 170)
+    }
 
-    seccion('COMERCIAL', 346)
-    texto(valor('ventas'), MARGEN - 6, 506, 170, '600', '#0A0A0A')
-    texto('Ventas', MARGEN, 564, 36, '500', '#3A3F46')
-    texto(valor('entregas'), columna - 6, 506, 170, '600', '#0A0A0A')
-    texto('Entregas', columna, 564, 36, '500', '#3A3F46')
-    linea(ANCHO / 2, 376, ANCHO / 2, 574)
-    linea(MARGEN, 622, derecha, 622)
+    if (logoListo) c.drawImage(logo, MARGEN, 56, 380, 380 * 478 / 1100)
+    else texto('BYD YACOPINI', MARGEN, 150, 52, '700', '#0A0A0A')
+    texto('REPORTE DIARIO', derecha, 98, 24, '700', '#6B7280', 'right', 5)
+    texto(fechaLarga(iso), derecha, 150, 36, '600', '#0A0A0A', 'right')
+    texto(iso.slice(0, 4), derecha, 198, 30, '400', '#6B7280', 'right')
+    linea(MARGEN, 256, derecha, 256)
 
-    seccion('LEADS', 688)
-    texto(valor('web'), MARGEN - 4, 812, 118, '600', '#0A0A0A')
-    texto('Web', MARGEN, 866, 36, '500', '#3A3F46')
-    texto(valor('presenciales'), columna - 4, 812, 118, '600', '#0A0A0A')
-    texto('Presenciales', columna, 866, 36, '500', '#3A3F46')
-    linea(ANCHO / 2, 718, ANCHO / 2, 876)
-    linea(MARGEN, 920, derecha, 920)
+    seccion('COMERCIAL', 316)
+    texto(valor('ventas'), MARGEN - 6, 452, 136, '600', '#0A0A0A')
+    texto('Ventas', MARGEN, 502, 34, '500', '#3A3F46')
+    texto(valor('entregas'), columna - 6, 452, 136, '600', '#0A0A0A')
+    texto('Entregas', columna, 502, 34, '500', '#3A3F46')
+    linea(ANCHO / 2, 342, ANCHO / 2, 512)
+    linea(MARGEN, 548, derecha, 548)
 
-    seccion('POSTVENTA', 986)
-    texto('Service del día', MARGEN, 1042, 36, '500', '#3A3F46')
-    texto(valor('service'), derecha, 1044, 96, '600', '#0A0A0A', 'right')
-    linea(MARGEN, 1090, derecha, 1090)
+    seccion('LEADS', 608)
+    par(608, valor('web'), 'Web', valor('presenciales'), 'Presenciales')
+    linea(MARGEN, 812, derecha, 812)
 
-    // Los patentamientos son del mes (acumulado), no del día: por eso el título lleva el mes.
+    seccion('POSTVENTA', 872)
+    texto('Service del día', MARGEN, 922, 34, '500', '#3A3F46')
+    texto(valor('service'), derecha, 926, 88, '600', '#0A0A0A', 'right')
+    linea(MARGEN, 960, derecha, 960)
+
+    // Patentamientos y marketing son del mes (acumulado), no del día: por eso sus títulos llevan el mes.
     var porciento = $('rd_participacion').value
     porciento = porciento === '' ? '–' : Number(porciento).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'
-    seccion('PATENTAMIENTOS MENDOZA · ' + nombreMes(mesPatentes || iso.slice(0, 7)).toUpperCase(), 1156)
-    texto(valor('patentes'), MARGEN - 4, 1280, 118, '600', '#0A0A0A')
-    texto('Unidades BYD', MARGEN, 1334, 36, '500', '#3A3F46')
-    texto(porciento, columna - 4, 1280, 118, '600', '#0A0A0A')
-    texto('Participación', columna, 1334, 36, '500', '#3A3F46')
-    linea(ANCHO / 2, 1186, ANCHO / 2, 1344)
+    seccion('PATENTAMIENTOS MENDOZA · ' + nombreMes(mesPatentes || iso.slice(0, 7)).toUpperCase(), 1020)
+    par(1020, valor('patentes'), 'Unidades BYD', porciento, 'Participación')
 
-    texto('Uso interno · BYD Yacopini', ANCHO / 2, 1406, 24, '400', '#8A9099', 'center', 1)
+    if (conMarketing) {
+      linea(MARGEN, 1224, derecha, 1224)
+      seccion('MARKETING · ' + nombreMes(iso.slice(0, 7)).toUpperCase(), 1284)
+      par(1284, valor('campanias'), 'Campañas activas', '$' + valor('cpl'), 'Costo promedio por lead')
+    }
+
+    texto('Uso interno · BYD Yacopini', ANCHO / 2, alto - 30, 24, '400', '#8A9099', 'center', 1)
   }
 
   // ------------------------------------------------------------ pantalla
@@ -266,12 +313,17 @@
     try { return !!(navigator.canShare && navigator.canShare({ files: [f] })) } catch (e) { return false }
   }
 
+  // El bloque de Marketing va solo para Gerencia y con sus dos datos completos.
+  function hayMarketing() {
+    return esGerencia() && $('rd_campanias').value !== '' && $('rd_cpl').value !== ''
+  }
+
   // Redibuja y deja el archivo listo: compartir tiene que salir directo del toque, sin esperas.
   function refrescar() {
     var este = ++version
     archivo = null; botones(false)
     dibujar()
-    var falta = CAMPOS.some(function (c) { return $('rd_' + c.id).value === '' })
+    var falta = CAMPOS.some(function (c) { return !c.marketing && $('rd_' + c.id).value === '' })
     $('rdEstado').textContent = falta ? 'Completá los casilleros vacíos para poder enviarla.' : ''
     if (falta) return
     $('rdImagen').toBlob(function (blob) {
@@ -290,7 +342,7 @@
     $('rdEstado').textContent = ''
     var tablero = leerTablero(iso).then(function (d) { return contarTablero(d, iso) })
       .catch(function () { return { valores: {}, avisos: ['No se pudo leer la planilla (ventas, entregas y leads). Probá con "Volver a leer".'] } })
-    Promise.all([tablero, leerService(iso), leerPatentes(iso)]).then(function (partes) {
+    Promise.all([tablero, leerService(iso), leerPatentes(iso), leerMarketing(iso)]).then(function (partes) {
       if (este !== pedido) return   // cambiaron la fecha mientras se leía
       var avisos = []
       partes.forEach(function (p) {
@@ -338,7 +390,7 @@
       }).join('') +
       '</div>' +
       '<div id="rdAvisos"></div>' +
-      '<canvas id="rdImagen" width="' + ANCHO + '" height="' + ALTO + '" role="img" aria-label="Imagen del reporte del día"></canvas>' +
+      '<canvas id="rdImagen" width="' + ANCHO + '" height="' + ALTO_BASE + '" role="img" aria-label="Imagen del reporte del día"></canvas>' +
       '<div class="rd-botones">' +
       '<button type="button" id="rdCompartir">Compartir</button>' +
       '<button type="button" id="rdCopiar">Copiar imagen</button>' +
@@ -381,6 +433,7 @@
   function abrir() {
     pedirLetra()
     if (!dialogo) crearDialogo()
+    CAMPOS.forEach(function (c) { if (c.marketing) $('rd_' + c.id).parentNode.style.display = esGerencia() ? '' : 'none' })
     $('rdFecha').max = hoyIso()
     $('rdFecha').value = hoyIso()
     dialogo.showModal()
