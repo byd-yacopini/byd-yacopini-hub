@@ -629,6 +629,13 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
   vis.src = 'visual.js'
   document.head.appendChild(vis)
 
+  // La solapa "Precancelación" de la Calculadora de Créditos: la página la regenera la sincronización.
+  if (/calculadora_creditos\.html$/.test(location.pathname)) {
+    var pre = document.createElement('script')
+    pre.src = 'precancelacion.js'
+    document.head.appendChild(pre)
+  }
+
   // Adentro de un marco no va botón: ya lo tiene la página de afuera.
   if (window.top !== window.self) return
 
