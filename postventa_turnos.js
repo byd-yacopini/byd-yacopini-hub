@@ -17,6 +17,11 @@
   var TZ = 'America/Argentina/Mendoza'
   var DURACIONES = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480]
 
+  // Services bonificados por BYD Argentina (0073, 28/12). El texto es el de BYD.
+  var TEXTO_BONIFICADO = 'El VIN seleccionado corresponde a uno de los primeros 1.000 clientes bonificados por BYD Argentina, ' +
+    'en reconocimiento a quienes fueron los primeros en confiar en la marca. Por este motivo, todos los concesionarios ' +
+    'deberán bonificar a estos clientes los tres primeros services de mantenimiento de su vehículo.'
+
   var ETIQUETA_ESTADO = {
     pendiente: 'Pendiente',
     confirmado: 'Confirmado',
@@ -115,7 +120,9 @@
         return db.auth.getSession().then(function (x) {
           var s = x.data && x.data.session
           if (!s) return null
-          return r(db.from('perfiles').select('id, nombre, rol, activo').eq('id', s.user.id).maybeSingle())
+          var leer = function (cols) { return r(db.from('perfiles').select(cols).eq('id', s.user.id).maybeSingle()) }
+          // da_turnos llega con 0072: si la base todavía no la tiene, se lee como antes.
+          return leer('id, nombre, rol, activo, da_turnos').catch(function () { return leer('id, nombre, rol, activo') })
         })
       },
       config: function () { return r(db.from('taller_config').select('*').maybeSingle()) },
@@ -163,6 +170,18 @@
         if (motivo != null) cambios.motivo_cancelacion = motivo
         return r(db.from('turnos').update(cambios).eq('id', id).select('id'))
       },
+      // La lista de BYD, de a 1000 filas (el tope de la base por pedido).
+      bonificados: function () {
+        var todos = []
+        function pagina(desde) {
+          return r(db.from('vins_bonificados').select('vin, services').eq('activo', true).order('vin').range(desde, desde + 999))
+            .then(function (filas) {
+              todos = todos.concat(filas || [])
+              return filas && filas.length === 1000 ? pagina(desde + 1000) : todos
+            })
+        }
+        return pagina(0)
+      },
       buscarVehiculos: function (q) {
         var t = q.replace(/[^\p{L}\p{N} ]/gu, '').trim()
         if (t.length < 2) return Promise.resolve([])
@@ -188,6 +207,7 @@
     atendidos: {},     // vin → turno cumplido en los últimos 30 días
     verConTurno: false, // la lista de unidades muestra también las que ya tienen turno
     disponibles: {},   // 'YYYY-MM-DD' → { libres, feriado }
+    bonificados: {},   // vin → fila de vins_bonificados (0073)
   }
 
   // ------------------------------------------------------------- estilos
@@ -507,6 +527,11 @@
     '#pt-aviso-turno .pt-link{border:0;background:none;padding:0;font:600 12.5px/1 Inter,system-ui,sans-serif;color:var(--pt-acento-oscuro,#1a73c4);cursor:pointer;text-decoration:underline}',
     '.pt-turno-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:4px 10px;border-radius:999px;background:#e3f5ea;color:#1d6b40;white-space:nowrap}',
     '.pt-turno-pill:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pt-ok)}',
+    // Bonificados por BYD (0073): lima, como lo destacado del Portal.
+    '.pt-bonif-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#ccf656;color:#1b1c1e;white-space:nowrap;cursor:help}',
+    '.pt-bonif-pill:before{content:"\\2605";font-size:11px}',
+    '.pt-aviso.bonif{background:#f6fce3;box-shadow:inset 0 0 0 1px #d8ee8a}',
+    '.pt-aviso.bonif:before{display:none}',
     '.btn-turno{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:0;background:var(--pt-acento);color:var(--pt-sobre);font:600 12.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:var(--pt-sombra-acento)}',
     '.btn-turno:hover{filter:brightness(1.04)}',
 
@@ -698,6 +723,8 @@
   }
   function colorDe(t) { return t.estado === 'no_show' ? '#d6483a' : (t.color || '#45b6f7') }
   function nombreCorto(t) { return titulo(t.cliente_apellido) + ', ' + titulo(String(t.cliente_nombre || '').split(' ')[0]) }
+  // En el calendario, con estrella si el auto está en la lista de BYD (0073).
+  function nombreTurno(t) { return (bonificado(t.vin) ? '★ ' : '') + nombreCorto(t) }
   function badge(estado) { return '<span class="pt-est ' + estado + '">' + esc(ESTADO_CORTO[estado] || estado) + '</span>' }
 
   function abrirAgenda() {
@@ -809,25 +836,25 @@
     var t = arg.event.extendedProps.t
     var tipo = arg.view.type
     if (tipo === 'dayGridMonth') {
-      return { html: '<div class="pt-mes-ev" style="--c:' + esc(colorDe(t)) + '"><i></i><b>' + esc(hora(t.inicio)) + '</b><span>' + esc(nombreCorto(t)) + '</span></div>' }
+      return { html: '<div class="pt-mes-ev" style="--c:' + esc(colorDe(t)) + '"><i></i><b>' + esc(hora(t.inicio)) + '</b><span>' + esc(nombreTurno(t)) + '</span></div>' }
     }
     if (tipo.indexOf('list') === 0) {
-      return { html: '<div class="pt-lista-ev"><b>' + esc(nombreCorto(t)) + '</b><span>' + esc([t.servicio, t.modelo, t.patente].filter(Boolean).join(' · ')) + '</span>' + badge(t.estado) + '</div>' }
+      return { html: '<div class="pt-lista-ev"><b>' + esc(nombreTurno(t)) + '</b><span>' + esc([t.servicio, t.modelo, t.patente].filter(Boolean).join(' · ')) + '</span>' + badge(t.estado) + '</div>' }
     }
     var corto = (t.minutos || 60) <= 30
     // En la semana las columnas son angostas: hora, puntito de estado y nombre.
     if (tipo === 'timeGridWeek') {
       return { html: '<div class="pt-ev' + (corto ? ' corto' : '') + '"><div class="pt-ev-top"><span class="pt-ev-hora">' + esc(hora(t.inicio)) + '</span>' +
         '<span class="pt-punto ' + t.estado + '" title="' + esc(ESTADO_CORTO[t.estado] || '') + '"></span></div>' +
-        '<div class="pt-ev-nom">' + esc(nombreCorto(t)) + '</div>' + (corto ? '' : '<div class="pt-ev-serv">' + esc(t.servicio || 'Turno') + '</div>') + '</div>' }
+        '<div class="pt-ev-nom">' + esc(nombreTurno(t)) + '</div>' + (corto ? '' : '<div class="pt-ev-serv">' + esc(t.servicio || 'Turno') + '</div>') + '</div>' }
     }
     var auto = [t.modelo, t.patente].filter(Boolean).join(' · ')
     if (corto) {
-      return { html: '<div class="pt-ev corto"><span class="pt-ev-hora">' + esc(hora(t.inicio)) + '</span><span class="pt-ev-nom">' + esc(nombreCorto(t)) + '</span></div>' }
+      return { html: '<div class="pt-ev corto"><span class="pt-ev-hora">' + esc(hora(t.inicio)) + '</span><span class="pt-ev-nom">' + esc(nombreTurno(t)) + '</span></div>' }
     }
     return { html: '<div class="pt-ev">' +
       '<div class="pt-ev-top"><span class="pt-ev-hora">' + esc(hora(t.inicio)) + ' – ' + esc(hora(t.fin)) + '</span>' + badge(t.estado) + '</div>' +
-      '<div class="pt-ev-nom">' + esc(nombreCorto(t)) + '</div>' +
+      '<div class="pt-ev-nom">' + esc(nombreTurno(t)) + '</div>' +
       '<div class="pt-ev-serv">' + esc(t.servicio || 'Turno') + '</div>' +
       (auto && (t.minutos || 60) >= 90 ? '<div class="pt-ev-serv">' + esc(auto) + '</div>' : '') +
       '</div>' }
@@ -840,7 +867,7 @@
       }).map(function (t) {
         return {
           id: t.id,
-          title: nombreCorto(t),
+          title: nombreTurno(t),
           start: t.inicio,
           end: t.fin,
           backgroundColor: tinte(colorDe(t), 0.16),
@@ -856,7 +883,16 @@
   function pintarLeyenda() {
     $('#pt-leyenda').innerHTML = S.servicios.map(function (s) {
       return '<span><i style="background:' + esc(s.color || '#45b6f7') + '"></i>' + esc(s.nombre) + '</span>'
-    }).join('')
+    }).join('') + (Object.keys(S.bonificados).length ? '<span>★ Service bonificado BYD</span>' : '')
+  }
+
+  // ¿Está en la lista de BYD? Devuelve la fila (vin, services) o null.
+  function bonificado(vin) {
+    var v = String(vin || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+    return v.length === 17 ? S.bonificados[v] || null : null
+  }
+  function avisoBonificado() {
+    return '<div class="pt-aviso bonif"><div><b>★ Service bonificado por BYD</b><br>' + esc(TEXTO_BONIFICADO) + '</div></div>'
   }
 
   // Cuántos horarios de 1 hora tiene un día según el horario del taller.
@@ -1080,6 +1116,7 @@
       campo('vin', 'Chasis / VIN', v.vin, { attrs: ' autocapitalize="characters" autocomplete="off"' }) +
       campo('patente', 'Patente', v.patente, { ph: 'AB123CD', attrs: ' autocapitalize="characters" autocomplete="off"' }) +
       '</div>' +
+      '<div id="pt-bonif"></div>' +
       '<div class="pt-seccion">Turno</div>' +
       '<div class="pt-grilla">' +
       htmlServicios('servicio', elegidos) +
@@ -1177,7 +1214,14 @@
       $('#pt-vin', el).value = ve.vin || ''
       $('#pt-patente', el).value = ve.patente || ''
       fechaEntrega = ve.fecha_entrega || null
+      avisarBonificado()
     }
+    // Apenas el chasis es uno de la lista de BYD, el aviso queda arriba del turno.
+    function avisarBonificado() {
+      $('#pt-bonif', el).innerHTML = bonificado($('#pt-vin', el).value) ? avisoBonificado() : ''
+    }
+    $('#pt-vin', el).addEventListener('input', avisarBonificado)
+    avisarBonificado()
 
     $('#pt-guardar', el).addEventListener('click', function () {
       var boton = this
@@ -1297,6 +1341,7 @@
       '<h2>' + esc(titulo(t.cliente_apellido) + ', ' + titulo(t.cliente_nombre)) + '</h2>' +
       '<p class="pt-sub">Turno N.º ' + esc(t.numero) + ' · <span class="pt-estado ' + est + '">' + esc(ETIQUETA_ESTADO[est] || est) + '</span>' +
       (t.sobreturno ? ' <span class="pt-estado sobre">Sobreturno</span>' : '') + '</p>' +
+      (bonificado(t.vin) ? avisoBonificado() : '') +
       '<dl class="pt-datos">' +
       '<dt>Servicio</dt><dd>' + esc(t.servicio || '—') + '</dd>' +
       '<dt>Día</dt><dd>' + esc(diaCorto(t.inicio)) + ' · ' + esc(fecha(t.inicio)) + '</dd>' +
@@ -1751,6 +1796,12 @@
         pill.textContent = t ? 'Turno ' + diaCorto(t.inicio) + ' ' + hora(t.inicio) : 'Atendido ' + diaCorto(hecho.inicio)
         pill.title = (t || hecho).servicio || ''
       } else if (pill) pill.remove()
+      var marca = $('.pt-bonif-pill', card)
+      if (bonificado(vin) && !marca) {
+        marca = document.createElement('span')
+        marca.className = 'pt-bonif-pill'; marca.textContent = 'Service bonificado BYD'; marca.title = TEXTO_BONIFICADO
+        var a2 = $('.acc', card); if (a2) a2.insertBefore(marca, a2.firstChild)
+      } else if (!bonificado(vin) && marca) marca.remove()
     })
     ocultarConTurno()
   }
@@ -1820,14 +1871,21 @@
     if (!api) return
     api.sesion().then(function (perfil) {
       S.perfil = perfil
-      S.puedeEditar = !!(perfil && perfil.activo && (perfil.rol === 'admin' || perfil.rol === 'asesor_servicio'))
-      // Taller · visualización (0039), técnicos y el responsable de entregas
-      // (0043, Ailén): sólo la agenda, para mirar.
-      S.soloAgenda = !!(perfil && perfil.activo && ['taller', 'tecnico', 'responsable'].indexOf(perfil.rol) >= 0)
+      // Con la marca da_turnos (0072, Ailén) se da turnos igual que un asesor.
+      var daTurnos = !!(perfil && perfil.da_turnos === true)
+      S.puedeEditar = !!(perfil && perfil.activo && (perfil.rol === 'admin' || perfil.rol === 'asesor_servicio' || daTurnos))
+      // Taller · visualización (0039), técnicos y responsables (0043): sólo la
+      // agenda, para mirar. Un responsable con da_turnos ve todo.
+      S.soloAgenda = !!(perfil && perfil.activo && !daTurnos && ['taller', 'tecnico', 'responsable'].indexOf(perfil.rol) >= 0)
       if (!perfil) return null
-      return Promise.all([api.config(), api.servicios()]).then(function (r) {
+      // Si la base todavía no tiene la lista (0073), sigue todo igual sin el aviso.
+      var bonif = api.bonificados ? api.bonificados().catch(function () { return [] }) : Promise.resolve([])
+      return Promise.all([api.config(), api.servicios(), bonif]).then(function (r) {
         S.config = r[0]
         S.servicios = r[1] || []
+        S.bonificados = {}
+        ;(r[2] || []).forEach(function (b) { if (b && b.vin) S.bonificados[String(b.vin).toUpperCase()] = b })
+        if (S.cal) { S.cal.refetchEvents(); pintarLeyenda() }
       })
     }).catch(function () { S.config = null }).then(function () {
       if (S.soloAgenda) { modoTaller(); return }
