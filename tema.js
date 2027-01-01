@@ -629,6 +629,11 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
   vis.src = 'visual.js'
   document.head.appendChild(vis)
 
+  // Vidrio en la barra, el menú, los botones principales y las ventanas.
+  var vidrio = document.createElement('script')
+  vidrio.src = 'vidrio.js'
+  document.head.appendChild(vidrio)
+
   // La solapa "Precancelación" de la Calculadora de Créditos: la página la regenera la sincronización.
   if (/calculadora_creditos\.html$/.test(location.pathname)) {
     var pre = document.createElement('script')
