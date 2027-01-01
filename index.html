@@ -731,6 +731,7 @@
 <script defer src="marketing_carga.js?v=2"></script>
 <script defer src="tablero_marketing.js"></script>
 <script defer src="reporte_dia.js?v=3"></script>
+<script defer src="tablero_diseno.js"></script>
 <script type="module">
 // El ingreso con la cuenta del Portal de Calidad.
 const { createClient } = window.supabase
@@ -1600,10 +1601,10 @@ if (data.session) {
     var el = document.getElementById(elId);
     if (!rows || !rows.length){ el.innerHTML = '<p class="note">Sin solicitudes con datos de costo cargados este mes todavía.</p>'; return; }
     var maxAbs = Math.max.apply(null, rows.map(function(r){ return Math.abs(r.monto); }).concat([1]));
-    var barW = 22, gap = 14;
+    var barW = 22, gap = 56;
     var stepX = barW + gap;
     var w = Math.max(320, 16 + rows.length * stepX);
-    var h = 178, padTop = 14, padBottom = 30;
+    var h = 178, padTop = 20, padBottom = 34;
     var chartH = (h - padTop - padBottom) / 2;
     var midY = padTop + chartH;
     var bars = rows.map(function(r, i){
@@ -1711,8 +1712,8 @@ if (data.session) {
     if (!days.length){ el.innerHTML = '<p class="note">Sin datos para este filtro.</p>'; return; }
     var vals = days.map(function(k){ return dailyMap[k]; });
     var max = Math.max.apply(null, vals);
-    var w = Math.max(320, days.length * 34);
-    var h = 110, padTop = 16, padBottom = 20, chartH = h - padTop - padBottom;
+    var w = Math.max(320, days.length * 50);
+    var h = 118, padTop = 20, padBottom = 24, chartH = h - padTop - padBottom;
     var stepX = days.length > 1 ? (w - 20) / (days.length - 1) : 0;
     var pts = vals.map(function(v, i){
       var x = 10 + i * stepX;
@@ -1992,7 +1993,8 @@ if (data.session) {
     var txt = 'Datos en vivo desde la planilla de stock (solapas Tradicional y Consignación) — actualizado ' + d.stockComprasFecha + '. ' +
       'El monto en USD es solo de Tradicional: en Consignación BYD factura directo al cliente.';
     if (Array.isArray(d.stockComprasAvisos) && d.stockComprasAvisos.length){
-      txt += '<br><b>Revisar en la planilla:</b> ' + d.stockComprasAvisos.map(function(t){ return String(t).replace(/</g, '&lt;'); }).join(' ');
+      // Pide una acción: va en rojo (la clase la pinta tablero_diseno.js).
+      txt += '<br><span class="td-accion"><b>Revisar en la planilla:</b> ' + d.stockComprasAvisos.map(function(t){ return String(t).replace(/</g, '&lt;'); }).join(' ') + '</span>';
     }
     return txt;
   }
