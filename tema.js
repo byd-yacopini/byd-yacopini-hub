@@ -571,7 +571,8 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
       var el = lista[i]
       if (el.id === 'bydBotonTema' || el instanceof SVGElement) continue
       if (el.parentElement && el.parentElement.closest(CONSERVA_SEL)) continue
-      if (esAcento(el)) el.classList.add('tema-conserva')
+      // Volver a poner la clase cuenta como cambio y se llamaba a sí mismo sin parar.
+      if (!el.classList.contains('tema-conserva') && esAcento(el)) el.classList.add('tema-conserva')
     }
   }
   // Las páginas arman casi todo después de cargar (tarjetas, listas, gráficos),
@@ -633,6 +634,11 @@ var FOTOS_URL = './fichas_tecnicas.html?fotos=1'
   var vidrio = document.createElement('script')
   vidrio.src = 'vidrio.js'
   document.head.appendChild(vidrio)
+
+  // Barras, líneas y números con movimiento, y el dato exacto al pasar o tocar.
+  var anim = document.createElement('script')
+  anim.src = 'animaciones.js'
+  document.head.appendChild(anim)
 
   // La solapa "Precancelación" de la Calculadora de Créditos: la página la regenera la sincronización.
   if (/calculadora_creditos\.html$/.test(location.pathname)) {

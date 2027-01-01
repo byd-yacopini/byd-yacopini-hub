@@ -84,6 +84,7 @@
   }
 </style>
 <link rel="stylesheet" href="estilo.css">
+<script src="ranking.js"></script>
 <script src="tema.js"></script>
 </head>
 <body>
@@ -115,11 +116,6 @@
   <div id="contenido" style="display:none;">
     <div class="podio" id="podio"></div>
     <div class="lista" id="lista"></div>
-    <div class="leyenda">
-      <span><b>▲</b> subió operaciones vs. el mes pasado</span>
-      <span><b>▼</b> bajó operaciones vs. el mes pasado</span>
-      <span><b>—</b> se mantuvo igual</span>
-    </div>
   </div>
 
   <div class="vacio" id="vacioMsg" style="display:none;">Todavía no hay operaciones cargadas este mes para armar el ranking.</div>
@@ -152,59 +148,6 @@
     return d.innerHTML;
   }
 
-  function iniciales(nombre){
-    var partes = (nombre || '').trim().split(/\s+/).filter(Boolean);
-    if (!partes.length) return '?';
-    if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
-    return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
-  }
-
-  function fmtUSD(n){ return 'USD ' + Math.round(Number(n) || 0).toLocaleString('es-AR'); }
-
-  function trendInfo(op, opPrev){
-    var diff = op - opPrev;
-    if (diff > 0) return { cls: 'up', txt: '▲ +' + diff + ' vs. mes pasado' };
-    if (diff < 0) return { cls: 'down', txt: '▼ ' + diff + ' vs. mes pasado' };
-    return { cls: 'flat', txt: '— igual que el mes pasado' };
-  }
-
-  function medalClass(pos){ return pos === 0 ? 'p1' : (pos === 1 ? 'p2' : 'p3'); }
-
-  function renderPodio(top3){
-    var el = document.getElementById('podio');
-    if (!top3.length) { el.innerHTML = ''; return; }
-    el.innerHTML = top3.map(function(v, i){
-      return '<div class="podio-card ' + medalClass(i) + '">' +
-        '<div class="podio-medal">' + (i + 1) + '</div>' +
-        '<div class="podio-avatar">' + esc(iniciales(v.nombre)) + '</div>' +
-        '<div class="podio-nombre">' + esc(v.nombre) + '</div>' +
-        '<div class="podio-op">' + v.operaciones + '</div>' +
-        '<div class="podio-op-label">operaciones</div>' +
-        '</div>';
-    }).join('');
-  }
-
-  function renderLista(resto, offset){
-    var el = document.getElementById('lista');
-    if (!resto.length) { el.innerHTML = ''; return; }
-    el.innerHTML = resto.map(function(v, i){
-      var t = trendInfo(v.operaciones, v.operacionesPrev);
-      return '<div class="fila">' +
-        '<div class="fila-pos">' + (offset + i + 1) + '</div>' +
-        '<div class="fila-avatar">' + esc(iniciales(v.nombre)) + '</div>' +
-        '<div class="fila-info">' +
-        '  <div class="fila-nombre">' + esc(v.nombre) + '</div>' +
-        '  <div class="fila-sucursal">' + esc(v.sucursal || 'Sin sucursal') + '</div>' +
-        '</div>' +
-        '<div class="fila-metricas">' +
-        '  <div class="fila-op">' + v.operaciones + '</div>' +
-        '  <div class="fila-monto">' + fmtUSD(v.facturado) + '</div>' +
-        '  <div class="fila-trend ' + t.cls + '">' + t.txt + '</div>' +
-        '</div>' +
-        '</div>';
-    }).join('');
-  }
-
   function render(data){
     var ranking = (data.rankingVendedores || []).slice();
     var estadoEl = document.getElementById('estadoMsg');
@@ -229,8 +172,8 @@
     vacioEl.style.display = 'none';
     contenidoEl.style.display = 'block';
 
-    renderPodio(ranking.slice(0, 3));
-    renderLista(ranking.slice(3), 3);
+    if (window.bydRanking) window.bydRanking(document.getElementById('podio'), document.getElementById('lista'), data,
+      TABLERO_API_URL + '?key=' + encodeURIComponent(TABLERO_API_KEY));
   }
 
   function cargar(){

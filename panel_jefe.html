@@ -188,6 +188,7 @@
 }
 </style>
 <link rel="stylesheet" href="estilo.css">
+<script src="ranking.js"></script>
 <script src="tema.js"></script>
 </head>
 <body class="gate-locked">
@@ -643,43 +644,9 @@
       el.innerHTML = rows + '<p class="note" style="margin-top:8px;">Cruce por VIN entre "stock 2026" (Tradicional y Consignación) y "Solicitudes": estas unidades arribadas no aparecen en ninguna solicitud cargada.</p>';
     }
 
-    function iniciales(nombre){
-      var partes = (nombre || '').trim().split(/\s+/).filter(Boolean);
-      if (!partes.length) return '?';
-      if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
-      return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
-    }
-    function medalClass(pos){ return pos === 0 ? 'p1' : (pos === 1 ? 'p2' : 'p3'); }
-    function renderRankingVendedores(ranking){
-      var podioEl = document.getElementById('rankingPodio');
-      var listaEl = document.getElementById('rankingLista');
-      if (!ranking || !ranking.length){
-        podioEl.innerHTML = '';
-        listaEl.innerHTML = '<p class="note">Sin operaciones cargadas este mes todavía.</p>';
-        return;
-      }
-      var top3 = ranking.slice(0, 3);
-      var resto = ranking.slice(3);
-      podioEl.innerHTML = top3.map(function(v, i){
-        return '<div class="podio-card ' + medalClass(i) + '">' +
-          '<div class="podio-medal">' + (i + 1) + '</div>' +
-          '<div class="podio-avatar">' + iniciales(v.nombre) + '</div>' +
-          '<div class="podio-nombre">' + v.nombre + '</div>' +
-          '<div class="podio-op">' + v.operaciones + '</div>' +
-          '<div class="podio-op-label">operaciones</div>' +
-          '</div>';
-      }).join('');
-      listaEl.innerHTML = resto.map(function(v, i){
-        var diff = v.operaciones - v.operacionesPrev;
-        var cls = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat');
-        var txt = diff > 0 ? ('▲ +' + diff + ' vs. mes pasado') : (diff < 0 ? ('▼ ' + diff + ' vs. mes pasado') : '— igual que el mes pasado');
-        return '<div class="fila">' +
-          '<div class="fila-pos">' + (i + 4) + '</div>' +
-          '<div class="fila-avatar">' + iniciales(v.nombre) + '</div>' +
-          '<div class="fila-info"><div class="fila-nombre">' + v.nombre + '</div><div class="fila-sucursal">' + (v.sucursal || 'Sin sucursal') + '</div></div>' +
-          '<div class="fila-metricas"><div class="fila-op">' + v.operaciones + '</div><div class="fila-monto">' + fmtUSD_K(v.facturado) + '</div><div class="fila-trend ' + cls + '">' + txt + '</div></div>' +
-          '</div>';
-      }).join('');
+    // El dibujo del ranking está en ranking.js (el mismo del Tablero).
+    function renderRankingVendedores(d){
+      if (window.bydRanking) window.bydRanking(document.getElementById('rankingPodio'), document.getElementById('rankingLista'), d, TABLERO_API_URL + '?key=' + encodeURIComponent(TABLERO_API_KEY));
     }
 
     function renderTableroJefe(d){
@@ -711,7 +678,7 @@
       document.getElementById('objetivosNote').innerHTML =
         'Meta mensual de solicitudes por vendedor de Mendoza. Estos ' + (d.objetivos||[]).length + ' suman ' + sumConMeta + ' solicitudes; el resto (' + sumGrupos + ') se agrupa por sucursal / gerencia — entre ambos dan el total del mes (' + (d.solicitudesTotal || 0) + ').';
 
-      renderRankingVendedores(d.rankingVendedores || []);
+      renderRankingVendedores(d);
       renderPieInto('tipoPieChartGeneral', 'tipoPieLegendGeneral', d.solicitudesTipoDMEV || []);
     }
 

@@ -44,7 +44,9 @@
 
     // Con la letra de 13 los tres del podio tienen que poder angostarse.
     'html body ' + T + ' .podio-card{min-width:0;padding-left:4px!important;padding-right:4px!important}' +
-    'html body ' + T + ' .podio-nombre,html body ' + T + ' .podio-op-label{overflow-wrap:anywhere;letter-spacing:0!important}' +
+    'html body ' + T + ' .podio-nombre{overflow-wrap:anywhere;letter-spacing:0!important}' +
+    // En mayúsculas "OPERACIONES" no entraba y se partía.
+    'html body ' + T + ' .podio-op-label{text-transform:none!important;letter-spacing:0!important;white-space:nowrap}' +
 
     // Todas las fichas iguales: nada de la primera en celeste y la segunda en negro.
     'html body ' + T + ' .kpi-grid>.kpi,html body ' + T + ' .tcard .kpi{background:#fff!important;border-radius:18px!important;padding:20px!important}' +
